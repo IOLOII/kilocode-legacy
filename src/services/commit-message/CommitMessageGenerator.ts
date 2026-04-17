@@ -63,7 +63,7 @@ export class CommitMessageGenerator {
 		}
 
 		const customInstructions = await addCustomInstructions("", "", "", "commit", {
-			language,
+			language: "en",
 			localRulesToggleState: undefined,
 			globalRulesToggleState: undefined,
 		})
