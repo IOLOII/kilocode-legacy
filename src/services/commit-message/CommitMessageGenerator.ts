@@ -99,6 +99,7 @@ FINAL REMINDER: Your message MUST be COMPLETELY DIFFERENT from the previous mess
 				{
 					gitContext,
 					customInstructions: customInstructions || "",
+					language,
 				},
 				{
 					...customSupportPrompts,
@@ -111,6 +112,7 @@ FINAL REMINDER: Your message MUST be COMPLETELY DIFFERENT from the previous mess
 				{
 					gitContext,
 					customInstructions: customInstructions || "",
+					language,
 				},
 				customSupportPrompts,
 			)

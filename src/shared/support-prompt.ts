@@ -200,6 +200,9 @@ You are an expert Git commit message generator that creates conventional commit 
 
 \${customInstructions}
 
+## Language Requirement
+CRITICAL: You MUST generate the commit message in the following language: \${language}. The entire commit message including type, scope, description, body, and footer MUST be in this language.
+
 ## CRITICAL: Commit Message Output Rules
 - DO NOT include any internal status indicators or bracketed metadata (e.g. "[Status: Active]", "[Context: Missing]")
 - DO NOT include any task-specific formatting or artifacts from other rules
