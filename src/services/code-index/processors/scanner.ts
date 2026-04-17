@@ -553,21 +553,24 @@ export class DirectoryScanner implements IDirectoryScanner {
 				})
 				console.debug(`[DirectoryScanner] Prepared ${points.length} points for Qdrant`) // kilocode_change
 
-				// Upsert points to Qdrant
-				if (this._cancelled) return // kilocode_change
+				// Only upsert if there are points to insert
+				if (points.length > 0) {
+					// Upsert points to Qdrant
+					if (this._cancelled) return // kilocode_change
 
-				console.debug("[DirectoryScanner] Starting Qdrant upsert") // kilocode_change
+					console.debug("[DirectoryScanner] Starting Qdrant upsert") // kilocode_change
 
-				await this.qdrantClient.upsertPoints(points)
-				console.debug("[DirectoryScanner] Completed Qdrant upsert") // kilocode_change
-				onBlocksIndexed?.(batchBlocks.length)
+					await this.qdrantClient.upsertPoints(points)
+					console.debug("[DirectoryScanner] Completed Qdrant upsert") // kilocode_change
+					onBlocksIndexed?.(batchBlocks.length)
 
-				// Update hashes for successfully processed files in this batch
-				console.debug("[DirectoryScanner] Updating file hashes in cache") // kilocode_change
-				for (const fileInfo of batchFileInfos) {
-					await this.cacheManager.updateHash(fileInfo.filePath, fileInfo.fileHash)
+					// Update hashes for successfully processed files in this batch
+					console.debug("[DirectoryScanner] Updating file hashes in cache") // kilocode_change
+					for (const fileInfo of batchFileInfos) {
+						await this.cacheManager.updateHash(fileInfo.filePath, fileInfo.fileHash)
+					}
+					console.debug("[DirectoryScanner] Completed updating file hashes in cache") // kilocode_change
 				}
-				console.debug("[DirectoryScanner] Completed updating file hashes in cache") // kilocode_change
 
 				success = true
 				// kilocode_change start

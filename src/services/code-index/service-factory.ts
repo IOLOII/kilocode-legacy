@@ -66,7 +66,7 @@ export class CodeIndexServiceFactory {
 			return new CodeIndexOllamaEmbedder({
 				...config.ollamaOptions,
 				ollamaModelId: config.modelId,
-				ollamaNumCtx: config.modelDimension, // kilocode_change
+				ollamaNumCtx: config.ollamaOptions.ollamaNumCtx, // Pass through the num_ctx setting for Ollama's context length
 			})
 		} else if (provider === "openai-compatible") {
 			if (!config.openAiCompatibleOptions?.baseUrl || !config.openAiCompatibleOptions?.apiKey) {

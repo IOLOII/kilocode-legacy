@@ -25,7 +25,9 @@ export class CodeIndexOllamaEmbedder implements IEmbedder {
 
 		this.baseUrl = baseUrl
 		this.defaultModelId = options.ollamaModelId || "nomic-embed-text:latest"
-		this.dimensions = options.ollamaNumCtx // kilocode_change
+		// Note: ollamaNumCtx is for chat context length, not embedding dimensions
+		// dimensions parameter for /api/embed should come from modelDimension in config
+		this.dimensions = undefined // kilocode_change
 	}
 
 	/**
@@ -41,28 +43,51 @@ export class CodeIndexOllamaEmbedder implements IEmbedder {
 
 		// Apply model-specific query prefix if required
 		const queryPrefix = getModelQueryPrefix("ollama", modelToUse)
-		const processedTexts = queryPrefix
-			? texts.map((text, index) => {
-					// Prevent double-prefixing
-					if (text.startsWith(queryPrefix)) {
-						return text
-					}
-					const prefixedText = `${queryPrefix}${text}`
-					const estimatedTokens = Math.ceil(prefixedText.length / 4)
-					if (estimatedTokens > MAX_ITEM_TOKENS) {
-						console.warn(
-							t("embeddings:textWithPrefixExceedsTokenLimit", {
-								index,
-								estimatedTokens,
-								maxTokens: MAX_ITEM_TOKENS,
-							}),
-						)
-						// Return original text if adding prefix would exceed limit
-						return text
-					}
-					return prefixedText
-				})
-			: texts
+		const processedTexts: string[] = []
+
+		for (let i = 0; i < texts.length; i++) {
+			const text = texts[i]
+			let processedText = text
+
+			// Prevent double-prefixing
+			if (queryPrefix && !text.startsWith(queryPrefix)) {
+				const prefixedText = `${queryPrefix}${text}`
+				const estimatedTokens = Math.ceil(prefixedText.length / 4)
+				if (estimatedTokens > MAX_ITEM_TOKENS) {
+					console.warn(
+						t("embeddings:textWithPrefixExceedsTokenLimit", {
+							index: i,
+							estimatedTokens,
+							maxTokens: MAX_ITEM_TOKENS,
+						}),
+					)
+					// Skip this text by not adding it to processedTexts
+					continue
+				}
+				processedText = prefixedText
+			}
+
+			// Check if the processed text itself exceeds MAX_ITEM_TOKENS
+			const estimatedTokens = Math.ceil(processedText.length / 4)
+			if (estimatedTokens > MAX_ITEM_TOKENS) {
+				console.warn(
+					t("embeddings:textExceedsTokenLimit", {
+						index: i,
+						itemTokens: estimatedTokens,
+						maxTokens: MAX_ITEM_TOKENS,
+					}),
+				)
+				// Skip this text by not adding it to processedTexts
+				continue
+			}
+
+			processedTexts.push(processedText)
+		}
+
+		// If no texts to process, return empty embeddings
+		if (processedTexts.length === 0) {
+			return { embeddings: [] }
+		}
 
 		try {
 			// Note: Standard Ollama API uses 'prompt' for single text, not 'input' for array.
