@@ -51,8 +51,19 @@ export class CommitMessageGenerator {
 	async buildPrompt(gitContext: string, options: PromptOptions): Promise<string> {
 		const { customSupportPrompts = {}, previousContext, previousMessage } = options
 
+		// Get language from settings, fallback to "en" if not set or ContextProxy not initialized
+		let language = "en"
+		try {
+			const contextProxy = ContextProxy.instance
+			if (contextProxy.isInitialized) {
+				language = contextProxy.getValue("language") ?? "en"
+			}
+		} catch {
+			// ContextProxy not initialized, use default language
+		}
+
 		const customInstructions = await addCustomInstructions("", "", "", "commit", {
-			language: "en",
+			language,
 			localRulesToggleState: undefined,
 			globalRulesToggleState: undefined,
 		})
