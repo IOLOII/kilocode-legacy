@@ -38,15 +38,24 @@ export class SkillsManager {
 	 * - .kilocode/skills/[dirname] can be a symlink to a skill directory
 	 */
 	async discoverSkills(): Promise<void> {
+		console.log("[SkillsManager] Starting skill discovery...")
 		this.skills.clear()
 		const skillsDirs = await this.getSkillsDirectories()
 
+		console.log(`[SkillsManager] Scanning ${skillsDirs.length} directories:`)
 		for (const { dir, source, mode } of skillsDirs) {
+			console.log(`[SkillsManager]  - ${dir} (${source}${mode ? `, mode: ${mode}` : ""})`)
 			await this.scanSkillsDirectory(dir, source, mode)
 		}
 
-		const currentSkills = Array.from(this.skills.values()) // kilocode_change
-		await this.configChangeNotifier.notifyIfChanged("skill", currentSkills) // kilocode_change
+		const currentSkills = Array.from(this.skills.values())
+		console.log(`[SkillsManager] Discovery complete. Found ${currentSkills.length} skills:`)
+		for (const skill of currentSkills) {
+			console.log(
+				`[SkillsManager]  - ${skill.name} (${skill.source}${skill.mode ? `, mode: ${skill.mode}` : ""})`,
+			)
+		}
+		await this.configChangeNotifier.notifyIfChanged("skill", currentSkills)
 	}
 
 	/**
@@ -57,6 +66,7 @@ export class SkillsManager {
 	 */
 	private async scanSkillsDirectory(dirPath: string, source: "global" | "project", mode?: string): Promise<void> {
 		if (!(await directoryExists(dirPath))) {
+			console.log(`[SkillsManager]    Directory does not exist: ${dirPath}`)
 			return
 		}
 
@@ -64,18 +74,24 @@ export class SkillsManager {
 			// Get the real path (resolves if dirPath is a symlink)
 			// If the symlink is broken, this will throw ENOENT // kilocode_change
 			const realDirPath = await fs.realpath(dirPath)
+			console.log(`[SkillsManager]    Scanning: ${realDirPath}`)
 
 			// Read directory entries
 			const entries = await fs.readdir(realDirPath)
+			console.log(`[SkillsManager]    Found ${entries.length} entries`)
 
 			for (const entryName of entries) {
 				const entryPath = path.join(realDirPath, entryName)
 
 				// Check if this entry is a directory (follows symlinks automatically)
 				const stats = await fs.stat(entryPath).catch(() => null)
-				if (!stats?.isDirectory()) continue
+				if (!stats?.isDirectory()) {
+					console.log(`[SkillsManager]      Skipping non-directory: ${entryName}`)
+					continue
+				}
 
 				// Load skill metadata - the skill name comes from the entry name (symlink name if symlinked)
+				console.log(`[SkillsManager]      Loading skill: ${entryName}`)
 				await this.loadSkillMetadata(entryPath, source, mode, entryName)
 			}
 			// kilocode_change start: Handle symlink-related errors gracefully
@@ -108,7 +124,11 @@ export class SkillsManager {
 		skillName?: string,
 	): Promise<void> {
 		const skillMdPath = path.join(skillDir, "SKILL.md")
-		if (!(await fileExists(skillMdPath))) return
+		if (!(await fileExists(skillMdPath))) {
+			console.log(`[SkillsManager]        No SKILL.md found in ${skillDir}`)
+			return
+		}
+		console.log(`[SkillsManager]        Found SKILL.md in ${skillDir}`)
 
 		try {
 			const fileContent = await fs.readFile(skillMdPath, "utf-8")
@@ -175,8 +195,9 @@ export class SkillsManager {
 				source,
 				mode, // undefined for generic skills, string for mode-specific
 			})
+			console.log(`[SkillsManager]        Successfully loaded skill: ${effectiveSkillName}`)
 		} catch (error) {
-			console.error(`Failed to load skill at ${skillDir}:`, error)
+			console.error(`[SkillsManager] Failed to load skill at ${skillDir}:`, error)
 		}
 	}
 
