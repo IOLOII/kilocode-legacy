@@ -26,11 +26,19 @@ const InstalledSkillsView = () => {
 	const { t } = useTranslation()
 	const [skills, setSkills] = useState<SkillMetadata[]>([])
 	const [skillToDelete, setSkillToDelete] = useState<SkillMetadata | null>(null)
+	const [isRefreshing, setIsRefreshing] = useState(false)
 
 	useEffect(() => {
 		// Request skills data on mount
 		vscode.postMessage({ type: "refreshSkills" })
 	}, [])
+
+	const handleRefresh = () => {
+		setIsRefreshing(true)
+		vscode.postMessage({ type: "refreshSkills" })
+		// Reset refreshing state after a short delay
+		setTimeout(() => setIsRefreshing(false), 1000)
+	}
 
 	useEffect(() => {
 		const handleMessage = (event: MessageEvent) => {
@@ -86,6 +94,21 @@ const InstalledSkillsView = () => {
 				</p>
 			</div>
 
+			{/* Refresh Button */}
+			<div className="mb-4">
+				<Button
+					variant="secondary"
+					size="sm"
+					onClick={handleRefresh}
+					disabled={isRefreshing}
+					className="flex items-center gap-2">
+					<span
+						className={`codicon codicon-refresh ${isRefreshing ? "animate-spin" : ""}`}
+						style={{ fontSize: "14px" }}></span>
+					{isRefreshing ? t("kilocode:skills.refreshing") : t("kilocode:skills.refresh")}
+				</Button>
+			</div>
+
 			{skills.length === 0 ? (
 				<div className="text-sm text-[var(--vscode-descriptionForeground)] py-4">
 					{t("kilocode:skills.noSkills")}
@@ -114,7 +137,7 @@ const InstalledSkillsView = () => {
 
 			{/* Delete Confirmation Dialog */}
 			<Dialog open={!!skillToDelete} onOpenChange={(open) => !open && setSkillToDelete(null)}>
-				<DialogContent>
+				<DialogContent onPointerDownOutside={(e) => e.preventDefault()}>
 					<DialogHeader>
 						<DialogTitle>{t("kilocode:skills.deleteDialog.title")}</DialogTitle>
 						<DialogDescription>
@@ -122,10 +145,20 @@ const InstalledSkillsView = () => {
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
-						<Button variant="secondary" onClick={() => setSkillToDelete(null)}>
+						<Button
+							variant="secondary"
+							onClick={(e) => {
+								e.stopPropagation()
+								setSkillToDelete(null)
+							}}>
 							{t("kilocode:skills.deleteDialog.cancel")}
 						</Button>
-						<Button variant="primary" onClick={confirmDelete}>
+						<Button
+							variant="primary"
+							onClick={(e) => {
+								e.stopPropagation()
+								confirmDelete()
+							}}>
 							{t("kilocode:skills.deleteDialog.delete")}
 						</Button>
 					</DialogFooter>

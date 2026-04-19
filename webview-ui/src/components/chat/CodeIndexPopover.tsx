@@ -1889,6 +1889,15 @@ export const CodeIndexPopover: React.FC<CodeIndexPopoverProps> = ({
 									</VSCodeButton>
 								)}
 								{/* kilocode_change end */}
+								{/* kilocode_change start */}
+								{currentSettings.codebaseIndexEnabled && indexingStatus.systemStatus === "Error" && (
+									<Button
+										onClick={() => vscode.postMessage({ type: "reconnectIndexing" })}
+										disabled={saveStatus === "saving" || hasUnsavedChanges}
+										variant="secondary">
+										{t("settings:codeIndex.reconnectIndexingButton")}
+									</Button>
+								)}
 								{currentSettings.codebaseIndexEnabled &&
 									(indexingStatus.systemStatus === "Error" ||
 										indexingStatus.systemStatus === "Standby") && (
@@ -1898,6 +1907,7 @@ export const CodeIndexPopover: React.FC<CodeIndexPopoverProps> = ({
 											{t("settings:codeIndex.startIndexingButton")}
 										</Button>
 									)}
+								{/* kilocode_change end */}
 
 								{currentSettings.codebaseIndexEnabled &&
 									(indexingStatus.systemStatus === "Indexed" ||

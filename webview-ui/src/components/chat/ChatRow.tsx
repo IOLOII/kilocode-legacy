@@ -1576,6 +1576,13 @@ export const ChatRowContent = ({
 								endLine: number
 								codeChunk: string
 							}>
+							status?: {
+								systemStatus: string
+								message: string
+								processedItems: number
+								totalItems: number
+								currentItemUnit: string
+							}
 						}
 					} | null = null
 
@@ -1592,9 +1599,9 @@ export const ChatRowContent = ({
 						return <div>Error displaying search results.</div>
 					}
 
-					const { results = [] } = parsed?.content || {}
+					const { results = [], status } = parsed?.content || {}
 
-					return <CodebaseSearchResultsDisplay results={results} />
+					return <CodebaseSearchResultsDisplay results={results} status={status} />
 				case "user_edit_todos":
 					return <UpdateTodoListToolBlock userEdited onChange={() => {}} />
 				case "tool" as any:

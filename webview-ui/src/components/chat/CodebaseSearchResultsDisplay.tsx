@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import CodebaseSearchResult from "./CodebaseSearchResult"
-import { Trans } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
+import { AlertTriangle } from "lucide-react"
 
 interface CodebaseSearchResultsDisplayProps {
 	results: Array<{
@@ -10,10 +11,21 @@ interface CodebaseSearchResultsDisplayProps {
 		endLine: number
 		codeChunk: string
 	}>
+	status?: {
+		systemStatus: string
+		message: string
+		processedItems: number
+		totalItems: number
+		currentItemUnit: string
+	}
 }
 
-const CodebaseSearchResultsDisplay: React.FC<CodebaseSearchResultsDisplayProps> = ({ results }) => {
+const CodebaseSearchResultsDisplay: React.FC<CodebaseSearchResultsDisplayProps> = ({ results, status }) => {
 	const [codebaseSearchResultsExpanded, setCodebaseSearchResultsExpanded] = useState(false)
+	const { t } = useTranslation("chat")
+
+	// Check if search failed due to service not being ready
+	const isServiceNotReady = status && status.systemStatus !== "Indexed"
 
 	return (
 		<div className="flex flex-col -mt-4 gap-1">
@@ -29,6 +41,16 @@ const CodebaseSearchResultsDisplay: React.FC<CodebaseSearchResultsDisplayProps> 
 				</span>
 				<span className={`codicon codicon-chevron-${codebaseSearchResultsExpanded ? "up" : "down"}`}></span>
 			</div>
+
+			{/* Show warning when service is not ready */}
+			{isServiceNotReady && (
+				<div className="flex items-center gap-2 px-2 py-2 bg-[var(--vscode-inputValidation-warningBackground)] border border-[var(--vscode-inputValidation-warningBorder)] text-[var(--vscode-inputValidation-warningForeground)]">
+					<AlertTriangle className="size-4 flex-shrink-0" />
+					<span className="text-sm">
+						{t("chat:codebaseSearch.serviceNotReady", { message: status.message })}
+					</span>
+				</div>
+			)}
 
 			{codebaseSearchResultsExpanded && (
 				<div className="flex flex-col gap-1">
