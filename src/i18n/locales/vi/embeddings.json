@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Thất bại trong quá trình quét ban đầu: {{errorMessage}}",
 		"unknownError": "Lỗi không xác định",
 		"indexingRequiresWorkspace": "Lập chỉ mục yêu cầu một thư mục workspace đang mở",
-		"indexingCancelled": "Đã hủy lập chỉ mục"
+		"indexingCancelled": "Đã hủy lập chỉ mục",
+		"indexingRequiresInitialization": "Chỉ mục mã chưa được khởi tạo. Vui lòng kiểm tra cấu hình và thử lại.",
+		"reconnecting": "Đang kết nối lại với dịch vụ chỉ mục mã...",
+		"reconnectFailed": "Kết nối lại thất bại: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Đang tìm kiếm bằng Chỉ mục Mã cho: {{query}}"
 	}
 }

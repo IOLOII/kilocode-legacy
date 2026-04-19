@@ -83,6 +83,12 @@
 		"failedDuringInitialScan": "Zlyhalo počas úvodného skenovania: {{errorMessage}}",
 		"unknownError": "Neznáma chyba",
 		"indexingRequiresWorkspace": "Indexovanie vyžaduje otvorenú zložku workspace",
-		"indexingCancelled": "Indexovanie bolo zrušené"
+		"indexingCancelled": "Indexovanie bolo zrušené",
+		"indexingRequiresInitialization": "Indexovanie kódu nie je inicializované. Skontrolujte konfiguráciu a skúste to znova.",
+		"reconnecting": "Opätovné pripájanie k indexovacej službe...",
+		"reconnectFailed": "Opätovné pripojenie zlyhalo: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Vyhľadávanie pomocou indexu kódu: {{query}}"
 	}
 }

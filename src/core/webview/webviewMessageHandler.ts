@@ -3141,6 +3141,9 @@ export const webviewMessageHandler = async (
 
 		// kilocode_change start
 		case "refreshSkills": {
+			// First re-discover skills from disk, then post to webview
+			const skillsManager = provider.getSkillsManager()
+			await skillsManager?.discoverSkills()
 			await provider.postSkillsDataToWebview()
 			break
 		}
@@ -3751,6 +3754,40 @@ export const webviewMessageHandler = async (
 				}
 			} catch (error) {
 				provider.log(`Error canceling indexing: ${error instanceof Error ? error.message : String(error)}`)
+			}
+			break
+		}
+		// kilocode_change end
+		// kilocode_change start
+		case "reconnectIndexing": {
+			try {
+				const manager = provider.getCurrentWorkspaceCodeIndexManager()
+				if (!manager) {
+					// No workspace open - send error status
+					provider.postMessageToWebview({
+						type: "indexingStatusUpdate",
+						values: {
+							systemStatus: "Error",
+							message: t("embeddings:orchestrator.indexingRequiresWorkspace"),
+							processedItems: 0,
+							totalItems: 0,
+							currentItemUnit: "items",
+						},
+					})
+					provider.log("Cannot reconnect indexing: No workspace folder open")
+					return
+				}
+				if (manager.isFeatureEnabled && manager.isFeatureConfigured) {
+					// Reconnect only works from Error state
+					const currentState = manager.state
+					if (currentState === "Error") {
+						await manager.reconnect()
+					} else {
+						provider.log(`Reconnect ignored: not in Error state (current: ${currentState})`)
+					}
+				}
+			} catch (error) {
+				provider.log(`Error reconnecting indexing: ${error instanceof Error ? error.message : String(error)}`)
 			}
 			break
 		}

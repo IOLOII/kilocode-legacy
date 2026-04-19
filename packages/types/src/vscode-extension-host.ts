@@ -871,6 +871,7 @@ export interface WebviewMessage {
 		| "requestIndexingStatus"
 		| "startIndexing"
 		| "cancelIndexing" // kilocode_change
+		| "reconnectIndexing" // kilocode_change
 		| "clearIndexData"
 		| "indexingStatusUpdate"
 		| "indexCleared"

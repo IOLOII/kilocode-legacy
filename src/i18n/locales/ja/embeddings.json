@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "初期スキャン中に失敗しました：{{errorMessage}}",
 		"unknownError": "不明なエラー",
 		"indexingRequiresWorkspace": "インデックス作成には、開かれたワークスペースフォルダーが必要です",
-		"indexingCancelled": "インデックス作成をキャンセルしました"
+		"indexingCancelled": "インデックス作成をキャンセルしました",
+		"indexingRequiresInitialization": "コードインデックスが初期化されていません。設定を確認して再試行してください。",
+		"reconnecting": "コードインデックスサービスに再接続中...",
+		"reconnectFailed": "再接続に失敗しました: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 コードインデックスを使用して検索中: {{query}}"
 	}
 }

@@ -80,6 +80,12 @@
 		"failedDuringInitialScan": "ล้มเหลวระหว่างการสแกนเริ่มต้น: {{errorMessage}}",
 		"unknownError": "ข้อผิดพลาดที่ไม่ทราบสาเหตุ",
 		"indexingRequiresWorkspace": "การจัดทำดัชนีต้องการโฟลเดอร์พื้นที่ทำงานที่เปิดอยู่",
-		"indexingCancelled": "ยกเลิกการจัดทำดัชนีแล้ว"
+		"indexingCancelled": "ยกเลิกการจัดทำดัชนีแล้ว",
+		"indexingRequiresInitialization": "ดัชนีโค้ดยังไม่ได้เริ่มต้น โปรดตรวจสอบการตั้งค่าและลองอีกครั้ง",
+		"reconnecting": "กำลังเชื่อมต่อกับบริการดัชนีโค้ดอีกครั้ง...",
+		"reconnectFailed": "การเชื่อมต่อใหม่ล้มเหลว: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 กำลังค้นหาด้วยดัชนีโค้ดสำหรับ: {{query}}"
 	}
 }

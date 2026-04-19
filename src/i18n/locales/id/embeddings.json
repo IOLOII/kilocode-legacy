@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Gagal selama pemindaian awal: {{errorMessage}}",
 		"unknownError": "Kesalahan tidak diketahui",
 		"indexingRequiresWorkspace": "Pengindeksan memerlukan folder workspace yang terbuka",
-		"indexingCancelled": "Pengindeksan dibatalkan"
+		"indexingCancelled": "Pengindeksan dibatalkan",
+		"indexingRequiresInitialization": "Indeks kode belum diinisialisasi. Periksa konfigurasi Anda dan coba lagi.",
+		"reconnecting": "Menghubungkan kembali ke layanan indeks kode...",
+		"reconnectFailed": "Gagal menghubungkan kembali: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Mencari dengan Indeks Kode untuk: {{query}}"
 	}
 }

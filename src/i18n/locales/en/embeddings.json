@@ -79,6 +79,14 @@
 		"failedDuringInitialScan": "Failed during initial scan: {{errorMessage}}",
 		"unknownError": "Unknown error",
 		"indexingRequiresWorkspace": "Indexing requires an open workspace folder",
-		"indexingCancelled": "Indexing cancelled"
+		"indexingCancelled": "Indexing cancelled",
+		"rebuildingVectorStore": "Rebuilding code index vector store...",
+		"startingIndexing": "Starting code index...",
+		"indexingRequiresInitialization": "Code index not initialized. Please check your configuration and try again.",
+		"reconnecting": "Reconnecting to code index service...",
+		"reconnectFailed": "Reconnection failed: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Using Code Index to search for: {{query}}"
 	}
 }

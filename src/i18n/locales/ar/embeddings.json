@@ -80,6 +80,12 @@
 		"failedDuringInitialScan": "فشل أثناء المسح الأولي: {{errorMessage}}",
 		"unknownError": "خطأ غير معروف",
 		"indexingRequiresWorkspace": "الفهرسة تتطلب مجلد مشروع مفتوح",
-		"indexingCancelled": "تم إلغاء الفهرسة"
+		"indexingCancelled": "تم إلغاء الفهرسة",
+		"indexingRequiresInitialization": "فهرسة الكود لم يتم تهيئتها. يرجى التحقق من الإعدادات والمحاولة مرة أخرى.",
+		"reconnecting": "جاري إعادة الاتصال بخدمة فهرسة الكود...",
+		"reconnectFailed": "فشل إعادة الاتصال: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 جاري استخدام فهرسة الكود للبحث عن: {{query}}"
 	}
 }

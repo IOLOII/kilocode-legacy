@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "प्रारंभिक स्कैन के दौरान असफल: {{errorMessage}}",
 		"unknownError": "अज्ञात त्रुटि",
 		"indexingRequiresWorkspace": "इंडेक्सिंग के लिए एक खुला वर्कस्पेस फ़ोल्डर आवश्यक है",
-		"indexingCancelled": "इंडेक्सिंग रद्द की गई"
+		"indexingCancelled": "इंडेक्सिंग रद्द की गई",
+		"indexingRequiresInitialization": "कोड इंडेक्स प्रारंभ नहीं किया गया है। कृपया अपनी कॉन्फ़िगरेशन जांचें और पुनः प्रयास करें।",
+		"reconnecting": "कोड इंडेक्स सेवा से पुनः कनेक्ट कर रहा है...",
+		"reconnectFailed": "पुनः कनेक्ट विफल: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 कोड इंडेक्स का उपयोग करके खोज रहा है: {{query}}"
 	}
 }

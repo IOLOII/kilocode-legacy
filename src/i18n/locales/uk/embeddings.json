@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Не вдалося під час початкового сканування: {{errorMessage}}",
 		"unknownError": "Невідома помилка",
 		"indexingRequiresWorkspace": "Індексування вимагає відкритої папки робочого простору",
-		"indexingCancelled": "Індексацію скасовано"
+		"indexingCancelled": "Індексацію скасовано",
+		"indexingRequiresInitialization": "Індекс коду не ініціалізовано. Перевірте конфігурацію та спробуйте знову.",
+		"reconnecting": "Повторне підключення до служби індексації коду...",
+		"reconnectFailed": "Помилка повторного підключення: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Пошук за допомогою індексу коду: {{query}}"
 	}
 }

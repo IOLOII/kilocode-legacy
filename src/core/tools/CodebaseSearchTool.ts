@@ -12,6 +12,7 @@ import type {
 	ToolUse,
 } from "../../shared/tools"
 import { ManagedIndexer } from "../../services/code-index/managed/ManagedIndexer" // kilocode_change
+import { t } from "../../i18n"
 
 interface CodebaseSearchParams {
 	query: string
@@ -82,6 +83,9 @@ export class CodebaseSearchTool extends BaseTool<"codebase_search"> {
 		// kilode_change end - First try mnaaged indexing
 
 		try {
+			// kilocode_change start - Show notification when CodeIndex is being used
+			vscode.window.showInformationMessage(t("embeddings:codebaseSearch.searchingWithCodeIndex", { query }), "OK")
+			// kilocode_change end
 			const context = task.providerRef.deref()?.context
 			if (!context) {
 				throw new Error("Extension context is not available.")

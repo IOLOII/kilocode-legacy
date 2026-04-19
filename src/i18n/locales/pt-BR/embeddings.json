@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Falhou durante a varredura inicial: {{errorMessage}}",
 		"unknownError": "Erro desconhecido",
 		"indexingRequiresWorkspace": "A indexação requer uma pasta de workspace aberta",
-		"indexingCancelled": "Indexação cancelada"
+		"indexingCancelled": "Indexação cancelada",
+		"indexingRequiresInitialization": "O índice de código não está inicializado. Verifique sua configuração e tente novamente.",
+		"reconnecting": "Reconectando ao serviço de indexação de código...",
+		"reconnectFailed": "Falha na reconexão: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Pesquisando com Índice de Código por: {{query}}"
 	}
 }

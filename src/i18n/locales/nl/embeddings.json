@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Mislukt tijdens initiële scan: {{errorMessage}}",
 		"unknownError": "Onbekende fout",
 		"indexingRequiresWorkspace": "Indexering vereist een geopende workspace map",
-		"indexingCancelled": "Indexering geannuleerd"
+		"indexingCancelled": "Indexering geannuleerd",
+		"indexingRequiresInitialization": "Code-index is niet geïnitialiseerd. Controleer je configuratie en probeer opnieuw.",
+		"reconnecting": "Opnieuw verbinden met code-indexservice...",
+		"reconnectFailed": "Opnieuw verbinden mislukt: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Zoeken met Code Index naar: {{query}}"
 	}
 }

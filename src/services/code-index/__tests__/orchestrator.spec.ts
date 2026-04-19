@@ -8,6 +8,7 @@ vi.mock("vscode", () => {
 	return {
 		window: {
 			activeTextEditor: null,
+			showInformationMessage: vi.fn(),
 		},
 		workspace: {
 			workspaceFolders: [

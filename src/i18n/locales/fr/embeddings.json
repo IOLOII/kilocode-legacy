@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Échec lors du scan initial : {{errorMessage}}",
 		"unknownError": "Erreur inconnue",
 		"indexingRequiresWorkspace": "L'indexation nécessite l'ouverture d'un dossier workspace",
-		"indexingCancelled": "Indexation annulée"
+		"indexingCancelled": "Indexation annulée",
+		"indexingRequiresInitialization": "L'indexation du code n'est pas initialisée. Vérifiez votre configuration et réessayez.",
+		"reconnecting": "Reconnexion au service d'indexation de code...",
+		"reconnectFailed": "Échec de la reconnexion : {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Recherche avec l'index de code pour : {{query}}"
 	}
 }

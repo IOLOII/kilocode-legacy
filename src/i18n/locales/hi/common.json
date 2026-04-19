@@ -286,5 +286,30 @@
 	},
 	"suggestions": {
 		"start_code_review": "कोड समीक्षा शुरू करें"
+	},
+	"languages": {
+		"ar": "Arabic",
+		"ca": "Catalan",
+		"cs": "Czech",
+		"de": "German",
+		"en": "English",
+		"es": "Spanish",
+		"fr": "French",
+		"hi": "Hindi",
+		"id": "Indonesian",
+		"it": "Italian",
+		"ja": "Japanese",
+		"ko": "Korean",
+		"nl": "Dutch",
+		"pl": "Polish",
+		"pt-BR": "Portuguese (Brazil)",
+		"ru": "Russian",
+		"sk": "Slovak",
+		"th": "Thai",
+		"tr": "Turkish",
+		"uk": "Ukrainian",
+		"vi": "Vietnamese",
+		"zh-CN": "Simplified Chinese",
+		"zh-TW": "Traditional Chinese"
 	}
 }

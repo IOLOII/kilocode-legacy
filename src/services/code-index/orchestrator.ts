@@ -107,6 +107,10 @@ export class CodeIndexOrchestrator {
 	 * Initiates the indexing process (initial scan and starts watcher).
 	 */
 	public async startIndexing(): Promise<void> {
+		// kilocode_change start - Show notification when starting indexing
+		vscode.window.showInformationMessage(t("embeddings:orchestrator.startingIndexing"), "OK")
+		// kilocode_change end
+
 		// Check if workspace is available first
 		if (!vscode.workspace.workspaceFolders || vscode.workspace.workspaceFolders.length === 0) {
 			this.stateManager.setSystemState("Error", t("embeddings:orchestrator.indexingRequiresWorkspace"))
@@ -147,6 +151,9 @@ export class CodeIndexOrchestrator {
 			indexingStarted = true
 
 			if (collectionCreated) {
+				// kilocode_change start - Show notification when rebuilding vector store
+				vscode.window.showInformationMessage(t("embeddings:orchestrator.rebuildingVectorStore"), "OK")
+				// kilocode_change end
 				await this.cacheManager.clearCacheFile()
 			}
 
@@ -366,12 +373,73 @@ export class CodeIndexOrchestrator {
 	public stopWatcher(): void {
 		this.fileWatcher.dispose()
 		this._fileWatcherSubscriptions.forEach((sub) => sub.dispose())
-		this._fileWatcherSubscriptions = []
+	}
 
-		if (this.stateManager.state !== "Error") {
-			this.stateManager.setSystemState("Standby", t("embeddings:orchestrator.fileWatcherStopped"))
+	/**
+	 * Reconnects to the vector store and starts the watcher without a full re-scan.
+	 * This is useful when the initial connection failed but we want to retry without
+	 * clearing the existing index data.
+	 */
+	public async reconnect(): Promise<void> {
+		if (!this.configManager.isFeatureConfigured) {
+			throw new Error("Cannot reconnect: Service not configured.")
 		}
-		this._isProcessing = false
+
+		if (this._isProcessing) {
+			console.warn("[CodeIndexOrchestrator] Reconnect rejected: Already processing.")
+			return
+		}
+
+		this._isProcessing = true
+		this.stateManager.setSystemState("Indexing", t("embeddings:orchestrator.reconnecting"))
+
+		try {
+			// Try to initialize the vector store connection
+			const collectionCreated = await this.vectorStore.initialize()
+
+			if (collectionCreated) {
+				// Collection was recreated (shouldn't happen in reconnect, but handle it)
+				console.log("[CodeIndexOrchestrator] Collection was recreated during reconnect. Running full scan...")
+				await this.cacheManager.clearCacheFile()
+				// Continue with full scan logic from startIndexing
+				this._isProcessing = false
+				await this.startIndexing()
+				return
+			}
+
+			// Check if there's existing data in the collection
+			const hasExistingData = await this.vectorStore.hasIndexedData()
+
+			if (hasExistingData) {
+				// Collection exists with data - just start the watcher
+				console.log("[CodeIndexOrchestrator] Reconnected to existing collection. Starting file watcher...")
+				await this._startWatcher()
+				await this.vectorStore.markIndexingComplete()
+				this.stateManager.setSystemState("Indexed", t("embeddings:orchestrator.fileWatcherStarted"))
+			} else {
+				// No existing data - need to do a full scan
+				console.log("[CodeIndexOrchestrator] Reconnected but no existing data found. Running full scan...")
+				this._isProcessing = false
+				await this.startIndexing()
+				return
+			}
+		} catch (error: any) {
+			console.error("[CodeIndexOrchestrator] Error during reconnect:", error)
+			TelemetryService.instance.captureEvent(TelemetryEventName.CODE_INDEX_ERROR, {
+				error: error instanceof Error ? error.message : String(error),
+				stack: error instanceof Error ? error.stack : undefined,
+				location: "reconnect",
+			})
+			this.stateManager.setSystemState(
+				"Error",
+				t("embeddings:orchestrator.reconnectFailed", {
+					errorMessage: error.message || t("embeddings:orchestrator.unknownError"),
+				}),
+			)
+			this.stopWatcher()
+		} finally {
+			this._isProcessing = false
+		}
 	}
 
 	// kilocode_change start

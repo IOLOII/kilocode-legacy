@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Fallito durante la scansione iniziale: {{errorMessage}}",
 		"unknownError": "Errore sconosciuto",
 		"indexingRequiresWorkspace": "L'indicizzazione richiede una cartella di workspace aperta",
-		"indexingCancelled": "Indicizzazione annullata"
+		"indexingCancelled": "Indicizzazione annullata",
+		"indexingRequiresInitialization": "L'indicizzazione del codice non è inizializzata. Controlla la configurazione e riprova.",
+		"reconnecting": "Riconnessione al servizio di indicizzazione del codice...",
+		"reconnectFailed": "Riconnessione fallita: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Ricerca con Indice Codice per: {{query}}"
 	}
 }

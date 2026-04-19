@@ -80,6 +80,12 @@
 		"failedDuringInitialScan": "Selhalo během úvodního skenování: {{errorMessage}}",
 		"unknownError": "Neznámá chyba",
 		"indexingRequiresWorkspace": "Indexování vyžaduje otevřenou složku workspace",
-		"indexingCancelled": "Indexování bylo zrušeno"
+		"indexingCancelled": "Indexování bylo zrušeno",
+		"indexingRequiresInitialization": "Indexování kódu není inicializováno. Zkontrolujte konfiguraci a zkuste to znovu.",
+		"reconnecting": "Opětovné připojování k indexovací službě...",
+		"reconnectFailed": "Opětovné připojení selhalo: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Vyhledávání pomocí indexu kódu: {{query}}"
 	}
 }

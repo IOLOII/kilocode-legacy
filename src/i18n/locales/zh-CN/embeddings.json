@@ -79,6 +79,14 @@
 		"failedDuringInitialScan": "初始扫描失败：{{errorMessage}}",
 		"unknownError": "未知错误",
 		"indexingRequiresWorkspace": "索引需要打开的工作区文件夹",
-		"indexingCancelled": "索引已取消"
+		"indexingCancelled": "索引已取消",
+		"rebuildingVectorStore": "正在重建代码索引向量库...",
+		"startingIndexing": "正在开始代码索引...",
+		"indexingRequiresInitialization": "代码索引未初始化。请检查您的配置后重试。",
+		"reconnecting": "正在重新连接代码索引服务...",
+		"reconnectFailed": "重新连接失败：{{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 正在使用代码索引搜索：{{query}}"
 	}
 }

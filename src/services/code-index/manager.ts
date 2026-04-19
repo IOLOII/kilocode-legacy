@@ -14,6 +14,7 @@ import ignore from "ignore"
 import path from "path"
 import { TelemetryService } from "@roo-code/telemetry"
 import { TelemetryEventName } from "@roo-code/types"
+import { t } from "../../i18n"
 
 export class CodeIndexManager {
 	// --- Singleton Implementation ---
@@ -179,6 +180,35 @@ export class CodeIndexManager {
 	}
 
 	/**
+	 * Reconnects to the vector store without a full re-scan.
+	 * This is useful when the initial connection failed but we want to retry
+	 * without clearing the existing index data.
+	 */
+	public async reconnect(): Promise<void> {
+		if (!this.isFeatureEnabled) {
+			return
+		}
+
+		// Check if we're in error state - reconnect is only valid from error state
+		const currentStatus = this.getCurrentStatus()
+		if (currentStatus.systemStatus !== "Error") {
+			console.warn("[CodeIndexManager] Reconnect is only valid from Error state")
+			return
+		}
+
+		// kilocode_change start: Ensure services are initialized before reconnecting
+		if (!this._orchestrator) {
+			console.warn("[CodeIndexManager] Cannot reconnect: orchestrator not initialized.")
+			this._stateManager.setSystemState("Error", t("embeddings:orchestrator.indexingRequiresInitialization"))
+			return
+		}
+		// kilocode_change end
+
+		this.assertInitialized()
+		await this._orchestrator!.reconnect()
+	}
+
+	/**
 	 * Initiates the indexing process (initial scan and starts watcher).
 	 * Automatically recovers from error state if needed before starting.
 	 *
@@ -199,6 +229,17 @@ export class CodeIndexManager {
 			// This will be handled by the caller (webviewMessageHandler) checking isInitialized
 			return
 		}
+
+		// kilocode_change start: Ensure services are initialized before starting indexing
+		// If orchestrator is not initialized, we cannot start indexing
+		if (!this._orchestrator) {
+			console.warn(
+				"[CodeIndexManager] Cannot start indexing: orchestrator not initialized. Call initialize() first.",
+			)
+			this._stateManager.setSystemState("Error", t("embeddings:orchestrator.indexingRequiresInitialization"))
+			return
+		}
+		// kilocode_change end
 
 		this.assertInitialized()
 		await this._orchestrator!.startIndexing()

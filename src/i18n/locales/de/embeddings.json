@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Fehler während des ersten Scans: {{errorMessage}}",
 		"unknownError": "Unbekannter Fehler",
 		"indexingRequiresWorkspace": "Indexierung erfordert einen offenen Workspace-Ordner",
-		"indexingCancelled": "Indizierung abgebrochen"
+		"indexingCancelled": "Indizierung abgebrochen",
+		"indexingRequiresInitialization": "Code-Index nicht initialisiert. Überprüfe deine Konfiguration und versuche es erneut.",
+		"reconnecting": "Verbinde erneut mit dem Code-Index-Dienst...",
+		"reconnectFailed": "Wiederverbindung fehlgeschlagen: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Suche mit Code-Index nach: {{query}}"
 	}
 }

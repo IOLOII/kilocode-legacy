@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "İlk tarama sırasında başarısız: {{errorMessage}}",
 		"unknownError": "Bilinmeyen hata",
 		"indexingRequiresWorkspace": "İndeksleme açık bir workspace klasörü gerektirir",
-		"indexingCancelled": "İndeksleme iptal edildi"
+		"indexingCancelled": "İndeksleme iptal edildi",
+		"indexingRequiresInitialization": "Kod dizini başlatılmadı. Yapılandırmanızı kontrol edin ve tekrar deneyin.",
+		"reconnecting": "Kod dizini hizmetine yeniden bağlanılıyor...",
+		"reconnectFailed": "Yeniden bağlanma başarısız: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Kod Dizini kullanılarak aranıyor: {{query}}"
 	}
 }

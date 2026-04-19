@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Niepowodzenie podczas początkowego skanowania: {{errorMessage}}",
 		"unknownError": "Nieznany błąd",
 		"indexingRequiresWorkspace": "Indeksowanie wymaga otwartego folderu workspace",
-		"indexingCancelled": "Indeksowanie anulowano"
+		"indexingCancelled": "Indeksowanie anulowano",
+		"indexingRequiresInitialization": "Indeks kodu nie jest zainicjalizowany. Sprawdź konfigurację i spróbuj ponownie.",
+		"reconnecting": "Ponowne łączenie z usługą indeksowania kodu...",
+		"reconnectFailed": "Ponowne połączenie nie powiodło się: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 Wyszukiwanie za pomocą Indeksu Kodu: {{query}}"
 	}
 }

@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "初始掃描失敗：{{errorMessage}}",
 		"unknownError": "未知錯誤",
 		"indexingRequiresWorkspace": "索引需要開啟的工作區資料夾",
-		"indexingCancelled": "已取消索引"
+		"indexingCancelled": "已取消索引",
+		"indexingRequiresInitialization": "程式碼索引未初始化。請檢查您的設定後重試。",
+		"reconnecting": "正在重新連接程式碼索引服務...",
+		"reconnectFailed": "重新連接失敗：{{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 正在使用程式碼索引搜尋：{{query}}"
 	}
 }

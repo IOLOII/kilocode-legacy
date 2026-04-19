@@ -79,6 +79,12 @@
 		"failedDuringInitialScan": "Ha fallat durant l'escaneig inicial: {{errorMessage}}",
 		"unknownError": "Error desconegut",
 		"indexingRequiresWorkspace": "Indexació requereix una carpeta de workspace oberta",
-		"indexingCancelled": "S'ha cancel·lat la indexació"
+		"indexingCancelled": "S'ha cancel·lat la indexació",
+		"indexingRequiresInitialization": "L'indexació de codi no està inicialitzada. Comproveu la configuració i torneu-ho a provar.",
+		"reconnecting": "S'està reconnectant al servei d'indexació de codi...",
+		"reconnectFailed": "Error en reconnectar: {{errorMessage}}"
+	},
+	"codebaseSearch": {
+		"searchingWithCodeIndex": "🔍 S'està utilitzant l'indexació de codi per cercar: {{query}}"
 	}
 }
