@@ -396,6 +396,8 @@
 		"noSkills": "未安装技能",
 		"projectSkills": "项目技能",
 		"globalSkills": "全局技能",
+		"refresh": "刷新技能",
+		"refreshing": "刷新中...",
 		"deleteDialog": {
 			"title": "删除技能",
 			"description": "确定要删除技能 \"{{skillName}}\" 吗？此操作不可逆。",

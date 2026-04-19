@@ -139,6 +139,7 @@
 		"lancedbVectorStoreDirectoryDescription": "存储 LanceDB 向量数据库的路径。如果为空，将使用 globalStorageUri/vector 的默认位置。",
 		"setupConfigLabel": "设置",
 		"startIndexingButton": "开始",
+		"reconnectIndexingButton": "重新连接",
 		"clearIndexDataButton": "清除索引",
 		"unsavedSettingsMessage": "请先保存设置再开始索引过程。",
 		"clearDataDialog": {

@@ -255,7 +255,8 @@
 		"wantsToSearchWithPath": "Kilo Code wants to search the codebase for <code>{{query}}</code> in <code>{{path}}</code>",
 		"didSearch_one": "Found 1 result",
 		"didSearch_other": "Found {{count}} results",
-		"resultTooltip": "Similarity score: {{score}} (click to open file)"
+		"resultTooltip": "Similarity score: {{score}} (click to open file)",
+		"serviceNotReady": "⚠️ Code indexing service not ready: {{message}}"
 	},
 	"commandOutput": "Command Output",
 	"commandExecution": {

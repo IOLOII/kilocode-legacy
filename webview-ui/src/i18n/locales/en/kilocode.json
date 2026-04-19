@@ -394,6 +394,8 @@
 		"noSkills": "No skills installed",
 		"projectSkills": "Project Skills",
 		"globalSkills": "Global Skills",
+		"refresh": "Refresh Skills",
+		"refreshing": "Refreshing...",
 		"deleteDialog": {
 			"title": "Delete Skill",
 			"description": "Are you sure you want to delete the skill \"{{skillName}}\"? This action cannot be undone.",

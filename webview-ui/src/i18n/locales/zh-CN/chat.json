@@ -440,7 +440,8 @@
 		"wantsToSearchWithPath": "Kilo Code 需要在 <code>{{path}}</code> 中搜索: <code>{{query}}</code>",
 		"didSearch_one": "找到 1 个结果",
 		"didSearch_other": "找到 {{count}} 个结果",
-		"resultTooltip": "相似度评分: {{score}} (点击打开文件)"
+		"resultTooltip": "相似度评分: {{score}} (点击打开文件)",
+		"serviceNotReady": "⚠️ 代码索引服务未就绪: {{message}}"
 	},
 	"read-batch": {
 		"approve": {
