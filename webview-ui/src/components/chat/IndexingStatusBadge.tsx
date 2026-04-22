@@ -112,6 +112,10 @@ export const IndexingStatusBadge: React.FC<IndexingStatusBadgeProps> = ({ classN
 				return t("chat:indexingStatus.ready")
 			case "Indexing":
 				return t("chat:indexingStatus.indexing", { percentage: progressPercentage })
+			case "InitialIndexing":
+				return t("chat:indexingStatus.initialIndexing", { percentage: progressPercentage })
+			case "IncrementalIndexing":
+				return t("chat:indexingStatus.incrementalIndexing", { percentage: progressPercentage })
 			case "Indexed":
 				return t("chat:indexingStatus.indexed")
 			case "Error":
@@ -125,6 +129,8 @@ export const IndexingStatusBadge: React.FC<IndexingStatusBadgeProps> = ({ classN
 		const statusColors = {
 			Standby: "bg-vscode-descriptionForeground/60",
 			Indexing: "bg-yellow-500 animate-pulse",
+			InitialIndexing: "bg-yellow-500 animate-pulse",
+			IncrementalIndexing: "bg-yellow-500 animate-pulse",
 			Indexed: "bg-green-500",
 			Error: "bg-red-500",
 		}

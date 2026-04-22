@@ -616,20 +616,27 @@ Only use a single line of '=======' between search and replacement content, beca
 		const diffContent = toolUse.params.diff
 		if (diffContent) {
 			const icon = "diff-multiple"
+			const searchBlockCount = (diffContent.match(/SEARCH/g) || []).length
+
 			if (toolUse.partial) {
 				if (Math.floor(diffContent.length / 10) % 10 === 0) {
-					const searchBlockCount = (diffContent.match(/SEARCH/g) || []).length
-					return { icon, text: `${searchBlockCount}` }
+					// 编辑进行中：根据 diff 内容长度估算进度
+					const estimatedPercentage = Math.min(90, Math.round((diffContent.length % 1000) / 10))
+					return { icon, text: `${searchBlockCount}`, percentage: estimatedPercentage }
 				}
 			} else if (result) {
-				const searchBlockCount = (diffContent.match(/SEARCH/g) || []).length
+				// 编辑完成：计算成功百分比
 				if (result.failParts?.length) {
+					const successCount = searchBlockCount - result.failParts.length
+					const percentage = Math.round((successCount / searchBlockCount) * 100)
 					return {
 						icon,
-						text: `${searchBlockCount - result.failParts.length}/${searchBlockCount}`,
+						text: `${successCount}/${searchBlockCount}`,
+						percentage,
 					}
 				} else {
-					return { icon, text: `${searchBlockCount}` }
+					// 全部成功
+					return { icon, text: `${searchBlockCount}`, percentage: 100 }
 				}
 			}
 		}

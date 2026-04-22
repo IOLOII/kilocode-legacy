@@ -176,7 +176,10 @@ export class CodeIndexOrchestrator {
 				}
 				// kilocode_change end
 
-				this.stateManager.setSystemState("Indexing", "Checking for new or modified files...")
+				this.stateManager.setSystemState(
+					"IncrementalIndexing",
+					t("embeddings:orchestrator.checkingForNewOrModifiedFiles"),
+				)
 
 				// Mark as incomplete at the start of incremental scan
 				await this.vectorStore.markIndexingIncomplete()
@@ -240,7 +243,7 @@ export class CodeIndexOrchestrator {
 				this.stateManager.setSystemState("Indexed", t("embeddings:orchestrator.fileWatcherStarted"))
 			} else {
 				// No existing data or collection was just created - do a full scan
-				this.stateManager.setSystemState("Indexing", "Services ready. Starting workspace scan...")
+				this.stateManager.setSystemState("InitialIndexing", t("embeddings:orchestrator.startingWorkspaceScan"))
 
 				// Mark as incomplete at the start of full scan
 				await this.vectorStore.markIndexingIncomplete()

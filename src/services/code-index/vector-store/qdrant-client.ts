@@ -2,6 +2,7 @@ import { QdrantClient, Schemas } from "@qdrant/js-client-rest"
 import { createHash } from "crypto"
 import * as path from "path"
 import { v5 as uuidv5 } from "uuid"
+import * as vscode from "vscode"
 import { IVectorStore } from "../interfaces/vector-store"
 import { Payload, VectorStoreSearchResult } from "../interfaces"
 import { DEFAULT_MAX_SEARCH_RESULTS, DEFAULT_SEARCH_MIN_SCORE, QDRANT_CODE_BLOCK_NAMESPACE } from "../constants"
@@ -78,9 +79,47 @@ export class QdrantVectorStore implements IVectorStore {
 		}
 
 		// Generate collection name from workspace path
-		const hash = createHash("sha256").update(workspacePath).digest("hex")
+		// Format: ws-<project-name>-<hash-last-4-chars>
+		// Example: ws-kilocode-legacy-05ee
 		this.vectorSize = vectorSize
-		this.collectionName = `ws-${hash.substring(0, 16)}`
+		this.collectionName = this.generateCollectionName(workspacePath)
+	}
+
+	/**
+	 * Generates a collection name from workspace path
+	 * Format: ws-<project-name>-<hash-last-4-chars>
+	 * Example: /Users/ioloii/Desktop/repos/kilocode-legacy -> ws-kilocode-legacy-05ee
+	 * @param workspacePath Path to the workspace
+	 * @returns Collection name
+	 */
+	private generateCollectionName(workspacePath: string): string {
+		const hash = createHash("sha256").update(workspacePath).digest("hex")
+		const hashSuffix = hash.substring(hash.length - 4)
+
+		// Extract project name from workspace path
+		const projectName = path
+			.basename(workspacePath)
+			// Sanitize project name: replace non-alphanumeric characters with hyphens
+			.replace(/[^a-zA-Z0-9]/g, "-")
+			// Remove consecutive hyphens
+			.replace(/-+/g, "-")
+			// Remove leading/trailing hyphens
+			.replace(/^-|-$/g, "")
+			// Convert to lowercase
+			.toLowerCase()
+
+		return `ws-${projectName}-${hashSuffix}`
+	}
+
+	/**
+	 * Generates the old-style collection name for migration purposes
+	 * Format: ws-<hash-first-16-chars>
+	 * @param workspacePath Path to the workspace
+	 * @returns Old-style collection name
+	 */
+	private generateOldCollectionName(workspacePath: string): string {
+		const hash = createHash("sha256").update(workspacePath).digest("hex")
+		return `ws-${hash.substring(0, 16)}`
 	}
 
 	/**
@@ -149,7 +188,28 @@ export class QdrantVectorStore implements IVectorStore {
 	async initialize(): Promise<boolean> {
 		let created = false
 		try {
-			const collectionInfo = await this.getCollectionInfo()
+			// Check if new-style collection exists
+			let collectionInfo = await this.getCollectionInfo()
+
+			// If new collection doesn't exist, check for old-style collection and migrate
+			if (collectionInfo === null) {
+				const oldCollectionName = this.generateOldCollectionName(this.workspacePath)
+				try {
+					const oldCollectionInfo = await this.client.getCollection(oldCollectionName)
+					if (oldCollectionInfo) {
+						console.log(
+							`[QdrantVectorStore] Found old collection "${oldCollectionName}", migrating to "${this.collectionName}"...`,
+						)
+						await this.migrateCollection(oldCollectionName, this.collectionName)
+						collectionInfo = await this.getCollectionInfo()
+						console.log(
+							`[QdrantVectorStore] Successfully migrated collection from "${oldCollectionName}" to "${this.collectionName}"`,
+						)
+					}
+				} catch {
+					// Old collection doesn't exist, continue to create new one
+				}
+			}
 
 			if (collectionInfo === null) {
 				// Collection info not retrieved (assume not found or inaccessible), create it
@@ -212,6 +272,136 @@ export class QdrantVectorStore implements IVectorStore {
 				t("embeddings:vectorStore.qdrantConnectionFailed", { qdrantUrl: this.qdrantUrl, errorMessage }),
 			)
 		}
+	}
+
+	/**
+	 * Migrates a collection from old name to new name
+	 * This creates a new collection with the same configuration and copies all data
+	 * @param oldName Old collection name
+	 * @param newName New collection name
+	 */
+	private async migrateCollection(oldName: string, newName: string): Promise<void> {
+		await vscode.window.withProgress(
+			{
+				location: vscode.ProgressLocation.Notification,
+				title: `Migrating Qdrant collection "${oldName}" → "${newName}"`,
+				cancellable: false,
+			},
+			async (progress) => {
+				try {
+					progress.report({ message: "Getting collection info...", increment: 0 })
+
+					// Get old collection info
+					const oldCollectionInfo = await this.client.getCollection(oldName)
+					const vectorsConfig = oldCollectionInfo.config?.params?.vectors
+
+					let vectorSize: number
+					if (typeof vectorsConfig === "number") {
+						vectorSize = vectorsConfig
+					} else if (
+						vectorsConfig &&
+						typeof vectorsConfig === "object" &&
+						"size" in vectorsConfig &&
+						typeof vectorsConfig.size === "number"
+					) {
+						vectorSize = vectorsConfig.size
+					} else {
+						vectorSize = this.vectorSize
+					}
+
+					progress.report({ message: "Creating new collection...", increment: 10 })
+
+					// Create new collection with same configuration
+					await this.client.createCollection(newName, {
+						vectors: {
+							size: vectorSize,
+							distance: this.DISTANCE_METRIC,
+							on_disk: true,
+						},
+						hnsw_config: {
+							m: 64,
+							ef_construct: 512,
+							on_disk: true,
+						},
+					})
+
+					// Copy all points from old collection to new collection
+					// Use scroll to get all points
+					let offset: string | number | undefined = undefined
+					const batchSize = 100
+					let totalMigrated = 0
+
+					progress.report({ message: "Copying data...", increment: 20 })
+
+					while (true) {
+						const scrollResult = await this.client.scroll(oldName, {
+							limit: batchSize,
+							offset,
+							with_payload: true,
+							with_vector: true,
+						})
+
+						if (scrollResult.points.length === 0) {
+							break
+						}
+
+						// Upsert points to new collection
+						await this.client.upsert(newName, {
+							points: scrollResult.points.map((point) => ({
+								id: point.id,
+								vector: point.vector as number[],
+								payload: point.payload,
+							})),
+							wait: true,
+						})
+
+						totalMigrated += scrollResult.points.length
+						progress.report({ message: `Copied ${totalMigrated} points...` })
+
+						if (!scrollResult.next_page_offset) {
+							break
+						}
+						offset = scrollResult.next_page_offset as string | number | undefined
+					}
+
+					progress.report({ message: "Creating indexes...", increment: 60 })
+
+					// Create payload indexes in new collection
+					try {
+						await this.client.createPayloadIndex(newName, {
+							field_name: "type",
+							field_schema: "keyword",
+						})
+					} catch {
+						// Index may already exist, ignore
+					}
+
+					for (let i = 0; i <= 4; i++) {
+						try {
+							await this.client.createPayloadIndex(newName, {
+								field_name: `pathSegments.${i}`,
+								field_schema: "keyword",
+							})
+						} catch {
+							// Index may already exist, ignore
+						}
+					}
+
+					progress.report({ message: "Cleaning up old collection...", increment: 90 })
+
+					// Delete old collection after successful migration
+					await this.client.deleteCollection(oldName)
+
+					progress.report({ message: "Migration complete!", increment: 100 })
+				} catch (error) {
+					console.error(
+						`[QdrantVectorStore] Failed to migrate collection from "${oldName}" to "${newName}":`,
+						error,
+					)
+					throw error
+				}
+			},
+		)
 	}
 
 	/**

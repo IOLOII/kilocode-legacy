@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 
-export type IndexingState = "Standby" | "Indexing" | "Indexed" | "Error"
+export type IndexingState = "Standby" | "Indexing" | "InitialIndexing" | "IncrementalIndexing" | "Indexed" | "Error"
 
 export class CodeIndexStateManager {
 	private _systemStatus: IndexingState = "Standby"

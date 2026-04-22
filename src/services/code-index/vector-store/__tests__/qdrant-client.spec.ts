@@ -51,8 +51,12 @@ describe("QdrantVectorStore", () => {
 	const mockQdrantUrl = "http://mock-qdrant:6333"
 	const mockApiKey = "test-api-key"
 	const mockVectorSize = 1536
-	const mockHashedPath = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6" // Needs to be long enough
-	const expectedCollectionName = `ws-${mockHashedPath.substring(0, 16)}`
+	const mockHashedPath = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0" // Needs to be long enough for hash suffix
+	// New format: ws-<project-name>-<hash-last-4-chars>
+	// workspace basename is "workspace", hash last 4 chars are "s9t0"
+	const expectedCollectionName = `ws-workspace-s9t0`
+	// Old format for migration tests
+	const expectedOldCollectionName = `ws-${mockHashedPath.substring(0, 16)}`
 
 	beforeEach(() => {
 		vitest.clearAllMocks()
@@ -71,7 +75,7 @@ describe("QdrantVectorStore", () => {
 		vectorStore = new QdrantVectorStore(mockWorkspacePath, mockQdrantUrl, mockVectorSize, mockApiKey)
 	})
 
-	it("should correctly initialize QdrantClient and collectionName in constructor", () => {
+	it("should correctly initialize QdrantClient and collectionName in constructor with new format", () => {
 		expect(QdrantClient).toHaveBeenCalledTimes(1)
 		expect(QdrantClient).toHaveBeenCalledWith({
 			host: "mock-qdrant",
@@ -86,8 +90,19 @@ describe("QdrantVectorStore", () => {
 		expect(mockCreateHashInstance.update).toHaveBeenCalledWith(mockWorkspacePath)
 		expect(mockCreateHashInstance.digest).toHaveBeenCalledWith("hex")
 		// Access private member for testing constructor logic (not ideal, but necessary here)
+		// New format: ws-<project-name>-<hash-last-4-chars>
 		expect((vectorStore as any).collectionName).toBe(expectedCollectionName)
 		expect((vectorStore as any).vectorSize).toBe(mockVectorSize)
+	})
+
+	it("should handle workspace path with special characters in collection name", () => {
+		const specialPath = "/test/my-project_2.0"
+		mockCreateHashInstance.digest.mockReturnValue("abcd1234efgh5678ijkl9012mnop3456qrst7890")
+		;(getWorkspacePath as any).mockReturnValue(specialPath)
+
+		const store = new QdrantVectorStore(specialPath, mockQdrantUrl, mockVectorSize, mockApiKey)
+		// Special characters should be replaced with hyphens
+		expect((store as any).collectionName).toBe("ws-my-project-2-0-7890")
 	})
 	it("should handle constructor with default URL when none provided", () => {
 		const vectorStoreWithDefaults = new QdrantVectorStore(mockWorkspacePath, undefined as any, mockVectorSize)
@@ -514,7 +529,7 @@ describe("QdrantVectorStore", () => {
 
 	describe("initialize", () => {
 		it("should create a new collection if none exists and return true", async () => {
-			// Mock getCollection to throw a 404-like error
+			// Mock getCollection to throw a 404-like error for both new and old collection names
 			mockQdrantClientInstance.getCollection.mockRejectedValue({
 				response: { status: 404 },
 				message: "Not found",
@@ -525,8 +540,10 @@ describe("QdrantVectorStore", () => {
 			const result = await vectorStore.initialize()
 
 			expect(result).toBe(true)
-			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledTimes(1)
-			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledWith(expectedCollectionName)
+			// Called twice: once for new collection name, once for old collection name (migration check)
+			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledTimes(2)
+			expect(mockQdrantClientInstance.getCollection).toHaveBeenNthCalledWith(1, expectedCollectionName)
+			expect(mockQdrantClientInstance.getCollection).toHaveBeenNthCalledWith(2, expectedOldCollectionName)
 			expect(mockQdrantClientInstance.createCollection).toHaveBeenCalledTimes(1)
 			expect(mockQdrantClientInstance.createCollection).toHaveBeenCalledWith(expectedCollectionName, {
 				vectors: {
@@ -655,7 +672,8 @@ describe("QdrantVectorStore", () => {
 			const result = await vectorStore.initialize()
 
 			expect(result).toBe(true) // Collection was created
-			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledTimes(1)
+			// Called twice: once for new collection name, once for old collection name (migration check)
+			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledTimes(2)
 			expect(mockQdrantClientInstance.createCollection).toHaveBeenCalledTimes(1)
 			expect(mockQdrantClientInstance.deleteCollection).not.toHaveBeenCalled()
 			expect(mockQdrantClientInstance.createPayloadIndex).toHaveBeenCalledTimes(6)
@@ -679,7 +697,8 @@ describe("QdrantVectorStore", () => {
 				/Failed to connect to Qdrant vector database|vectorStore\.qdrantConnectionFailed/,
 			)
 
-			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledTimes(1)
+			// Called twice: once for new collection name, once for old collection name (migration check)
+			expect(mockQdrantClientInstance.getCollection).toHaveBeenCalledTimes(2)
 			expect(mockQdrantClientInstance.createCollection).toHaveBeenCalledTimes(1)
 			expect(mockQdrantClientInstance.deleteCollection).not.toHaveBeenCalled()
 			expect(mockQdrantClientInstance.createPayloadIndex).not.toHaveBeenCalled() // Should not be called if createCollection fails

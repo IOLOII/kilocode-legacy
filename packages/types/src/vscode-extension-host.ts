@@ -1216,7 +1216,7 @@ export type RequestCheckpointRestoreApprovalPayload = z.infer<typeof requestChec
 // kilocode_change end
 
 export interface IndexingStatusPayload {
-	state: "Standby" | "Indexing" | "Indexed" | "Error"
+	state: "Standby" | "Indexing" | "InitialIndexing" | "IncrementalIndexing" | "Indexed" | "Error"
 	message: string
 }
 
