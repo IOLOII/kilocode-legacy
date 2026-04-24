@@ -77,3 +77,4 @@ qdrant_storage/
 ./plans/
 
 roo-cli-*.tar.gz*
+docs/deepwiki.md

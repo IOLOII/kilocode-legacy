@@ -543,13 +543,16 @@ export class QdrantVectorStore implements IVectorStore {
 						},
 						{},
 					)
+					// kilocode_change start - Store workspace path for multi-collection support
 					return {
 						...point,
 						payload: {
 							...point.payload,
 							pathSegments,
+							_workspacePath: this.workspacePath,
 						},
 					}
+					// kilocode_change end
 				}
 				return point
 			})
@@ -870,5 +873,213 @@ export class QdrantVectorStore implements IVectorStore {
 			console.error("[QdrantVectorStore] Failed to mark indexing as incomplete:", error)
 			throw error
 		}
+	}
+
+	/**
+	 * Searches multiple collections and merges results
+	 * @param queryVector Vector to search for
+	 * @param collectionNames Array of collection names to search
+	 * @param directoryPrefix Optional directory prefix to filter results
+	 * @param minScore Optional minimum score threshold
+	 * @param maxResults Optional maximum number of results to return
+	 * @returns Promise resolving to merged search results from all collections
+	 */
+	async searchMultipleCollections(
+		queryVector: number[],
+		collectionNames: string[],
+		directoryPrefix?: string,
+		minScore?: number,
+		maxResults?: number,
+		collectionPathMappings?: Record<string, string>,
+	): Promise<VectorStoreSearchResult[]> {
+		console.log(
+			`[QdrantVectorStore] searchMultipleCollections called with ${collectionNames.length} collections: [${collectionNames.join(", ")}]`,
+		)
+		console.log(
+			`[QdrantVectorStore] Search params - minScore: ${minScore}, maxResults: ${maxResults}, directoryPrefix: ${directoryPrefix || "(none)"}`,
+		)
+
+		if (!collectionNames || collectionNames.length === 0) {
+			console.warn("[QdrantVectorStore] No collections specified for search")
+			return []
+		}
+
+		const effectiveMaxResults = maxResults ?? DEFAULT_MAX_SEARCH_RESULTS
+		const effectiveMinScore = minScore ?? DEFAULT_SEARCH_MIN_SCORE
+		console.log(
+			`[QdrantVectorStore] Effective params - minScore: ${effectiveMinScore}, maxResults: ${effectiveMaxResults}`,
+		)
+
+		// Search all collections in parallel
+		const searchPromises = collectionNames.map(async (collectionName) => {
+			try {
+				console.log(`[QdrantVectorStore] Checking if collection "${collectionName}" exists...`)
+				// Check if collection exists before searching
+				const exists = await this.collectionExistsByName(collectionName)
+				if (!exists) {
+					console.warn(`[QdrantVectorStore] Collection "${collectionName}" does not exist, skipping`)
+					return []
+				}
+				console.log(`[QdrantVectorStore] Collection "${collectionName}" exists, searching...`)
+
+				// Perform search on this collection
+				const results = await this.searchCollection(
+					collectionName,
+					queryVector,
+					directoryPrefix,
+					effectiveMinScore,
+					effectiveMaxResults,
+				)
+				console.log(`[QdrantVectorStore] Collection "${collectionName}" returned ${results.length} results`)
+
+				// Get the base path for this collection
+				const collectionBasePath = collectionPathMappings?.[collectionName]
+				console.log(
+					`[QdrantVectorStore] Collection "${collectionName}" base path: ${collectionBasePath || "(not provided)"}`,
+				)
+
+				// Add collection name and path info to each result for tracking
+				return results.map((result) => {
+					const originalFilePath = result.payload?.filePath
+					console.log(`[QdrantVectorStore] Processing result - original filePath: "${originalFilePath}"`)
+
+					return {
+						...result,
+						_collectionName: collectionName,
+						_collectionBasePath: collectionBasePath,
+						_originalRelativePath: originalFilePath, // Store the original path from Qdrant
+					}
+				})
+			} catch (error) {
+				console.warn(`[QdrantVectorStore] Search failed for collection "${collectionName}":`, error)
+				return []
+			}
+		})
+
+		// Wait for all searches to complete
+		const allResults = await Promise.all(searchPromises)
+
+		// Flatten and sort by score (descending)
+		const mergedResults = allResults
+			.flat()
+			.sort((a, b) => b.score - a.score)
+			.slice(0, effectiveMaxResults)
+
+		console.log(
+			`[QdrantVectorStore] Multi-collection search completed: ${collectionNames.length} collections, ${mergedResults.length} results`,
+		)
+		if (mergedResults.length > 0) {
+			console.log(
+				`[QdrantVectorStore] Top result - score: ${mergedResults[0].score}, file: ${mergedResults[0].payload?.filePath || "N/A"}`,
+			)
+		}
+
+		return mergedResults
+	}
+
+	/**
+	 * Checks if a collection exists by name
+	 * @param collectionName Name of the collection to check
+	 * @returns Promise resolving to boolean indicating if collection exists
+	 */
+	private async collectionExistsByName(collectionName: string): Promise<boolean> {
+		try {
+			await this.client.getCollection(collectionName)
+			return true
+		} catch {
+			return false
+		}
+	}
+
+	/**
+	 * Searches a specific collection
+	 * @param collectionName Name of the collection to search
+	 * @param queryVector Vector to search for
+	 * @param directoryPrefix Optional directory prefix to filter results
+	 * @param minScore Minimum score threshold
+	 * @param maxResults Maximum number of results to return
+	 * @returns Promise resolving to search results
+	 */
+	private async searchCollection(
+		collectionName: string,
+		queryVector: number[],
+		directoryPrefix?: string,
+		minScore: number = DEFAULT_SEARCH_MIN_SCORE,
+		maxResults: number = DEFAULT_MAX_SEARCH_RESULTS,
+	): Promise<VectorStoreSearchResult[]> {
+		let filter:
+			| {
+					must: Array<{ key: string; match: { value: string } }>
+					must_not?: Array<{ key: string; match: { value: string } }>
+			  }
+			| undefined = undefined
+
+		if (directoryPrefix) {
+			// Check if the path represents current directory
+			const normalizedPrefix = path.posix.normalize(directoryPrefix.replace(/\\/g, "/"))
+			// Note: path.posix.normalize("") returns ".", and normalize("./") returns "./"
+			if (normalizedPrefix === "." || normalizedPrefix === "./") {
+				// Don't create a filter - search entire workspace
+				filter = undefined
+			} else {
+				// Remove leading "./" from paths like "./src" to normalize them
+				const cleanedPrefix = path.posix.normalize(
+					normalizedPrefix.startsWith("./") ? normalizedPrefix.slice(2) : normalizedPrefix,
+				)
+				const segments = cleanedPrefix.split("/").filter(Boolean)
+				if (segments.length > 0) {
+					filter = {
+						must: segments.map((segment, index) => ({
+							key: `pathSegments.${index}`,
+							match: { value: segment },
+						})),
+					}
+				}
+			}
+		}
+
+		// Always exclude metadata points at query-time to avoid wasting top-k
+		const metadataExclusion = {
+			must_not: [{ key: "type", match: { value: "metadata" } }],
+		}
+
+		const mergedFilter = filter
+			? { ...filter, must_not: [...(filter.must_not || []), ...metadataExclusion.must_not] }
+			: metadataExclusion
+
+		const searchRequest = {
+			query: queryVector,
+			filter: mergedFilter,
+			score_threshold: minScore,
+			limit: maxResults,
+			params: {
+				hnsw_ef: 128,
+				exact: false,
+			},
+			with_payload: {
+				include: ["filePath", "codeChunk", "startLine", "endLine", "pathSegments"],
+			},
+		}
+
+		const operationResult = await this.client.query(collectionName, searchRequest)
+		const filteredPoints = operationResult.points.filter((p) => this.isPayloadValid(p.payload))
+
+		return filteredPoints as VectorStoreSearchResult[]
+	}
+
+	/**
+	 * Gets the Qdrant client instance
+	 * @returns The Qdrant client
+	 */
+	getClient(): QdrantClient {
+		return this.client
+	}
+
+	/**
+	 * Gets the current collection name
+	 * @returns The current project's collection name
+	 */
+	getCollectionName(): string {
+		return this.collectionName
 	}
 }

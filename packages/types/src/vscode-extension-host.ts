@@ -22,6 +22,7 @@ import type { McpServer } from "./mcp.js"
 import type { ModelRecord, RouterModels, ModelInfo } from "./model.js"
 import type { CommitRange } from "./kilocode/kilocode.js"
 import type { OpenAiCodexRateLimitInfo } from "./providers/openai-codex-rate-limits.js"
+import type { QdrantCollectionInfo } from "./codebase-index.js"
 
 // kilocode_change start: Type definitions for Kilo Code-specific features
 // SAP AI Core deployment types
@@ -269,6 +270,11 @@ export interface ExtensionMessage {
 		| "skillsData"
 		| "askReviewScope" // kilocode_change: Review mode scope selection
 		| "openAiCodexRateLimits"
+		// kilocode_change start: Multi-collection support
+		| "availableCollections"
+		| "availableCollectionsError"
+		| "enabledCollectionsUpdated"
+	// kilocode_change end: Multi-collection support
 	text?: string
 	// kilocode_change start
 	completionRequestId?: string // Correlation ID from request
@@ -474,6 +480,10 @@ export interface ExtensionMessage {
 		error?: string
 	}
 	// kilocode_change end: Review mode
+	// kilocode_change start: Multi-collection support
+	collections?: QdrantCollectionInfo[] // For availableCollections and enabledCollectionsUpdated
+	enabledCollections?: string[] // For availableCollections response
+	// kilocode_change end: Multi-collection support
 }
 
 export interface OpenAiCodexRateLimitsMessage {
@@ -873,6 +883,11 @@ export interface WebviewMessage {
 		| "cancelIndexing" // kilocode_change
 		| "reconnectIndexing" // kilocode_change
 		| "clearIndexData"
+		| "getAvailableCollections" // kilocode_change
+		| "updateEnabledCollections" // kilocode_change
+		| "availableCollections" // kilocode_change
+		| "availableCollectionsError" // kilocode_change
+		| "enabledCollectionsUpdated" // kilocode_change
 		| "indexingStatusUpdate"
 		| "indexCleared"
 		| "focusPanelRequest"
@@ -1111,6 +1126,9 @@ export interface WebviewMessage {
 	// kilocode_change start: Review mode
 	reviewScope?: "uncommitted" | "branch"
 	// kilocode_change end: Review mode
+	// kilocode_change start: Multi-collection support
+	collections?: string[] // For updateEnabledCollections message
+	// kilocode_change end: Multi-collection support
 }
 
 // kilocode_change: Create discriminated union for type-safe messages

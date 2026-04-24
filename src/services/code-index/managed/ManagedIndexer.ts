@@ -191,14 +191,20 @@ export class ManagedIndexer implements vscode.Disposable {
 	}
 
 	isEnabled(): boolean {
+		console.log(
+			`[ManagedIndexer] isEnabled() called: disabledViaConfig=${this.disabledViaConfig}, enabledViaApi=${this.enabledViaApi}`,
+		)
 		if (this.disabledViaConfig) {
+			console.log("[ManagedIndexer] isEnabled() returning false (disabled via config)")
 			return false
 		}
 
 		if (this.enabledViaApi) {
+			console.log("[ManagedIndexer] isEnabled() returning true (enabled via API)")
 			return true
 		}
 
+		console.log("[ManagedIndexer] isEnabled() returning false (not enabled)")
 		return false
 	}
 
@@ -236,6 +242,10 @@ export class ManagedIndexer implements vscode.Disposable {
 		this.fetchConfig()
 		const { kilocodeOrganizationId, kilocodeToken } = this.config ?? {}
 
+		console.log(
+			`[ManagedIndexer] Config fetched: hasToken=${!!kilocodeToken}, hasOrgId=${!!kilocodeOrganizationId}`,
+		)
+
 		if (!kilocodeToken) {
 			console.log("[ManagedIndexer] No Kilocode token found, skipping managed indexing")
 			return
@@ -243,6 +253,7 @@ export class ManagedIndexer implements vscode.Disposable {
 
 		// do not use managed indexing if local codebase indexing is already enabled
 		const localIndexingConfig = this.contextProxy?.getGlobalState("codebaseIndexConfig")
+		console.log(`[ManagedIndexer] Local indexing config:`, localIndexingConfig)
 		if (localIndexingConfig?.codebaseIndexEnabled) {
 			console.log("[ManagedIndexer] Local codebase indexing is enabled, skipping managed indexing")
 			return
@@ -268,8 +279,8 @@ export class ManagedIndexer implements vscode.Disposable {
 		}
 
 		this.enabledViaApi = await isEnabled(kilocodeToken, kilocodeOrganizationId ?? null)
-		console.debug(
-			`[ManagedIndexer] Starting indexer. config disabled: ${this.disabledViaConfig}, API: ${this.enabledViaApi}`,
+		console.log(
+			`[ManagedIndexer] Starting indexer. config disabled: ${this.disabledViaConfig}, API enabled: ${this.enabledViaApi}`,
 		)
 
 		this.sendStateToWebview()
