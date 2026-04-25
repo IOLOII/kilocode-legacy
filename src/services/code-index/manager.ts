@@ -1,6 +1,7 @@
 import * as vscode from "vscode"
 import { ContextProxy } from "../../core/config/ContextProxy"
 import { VectorStoreSearchResult } from "./interfaces"
+import { IVectorStore } from "./interfaces/vector-store"
 import { IndexingState } from "./interfaces/manager"
 import { CodeIndexConfigManager } from "./config-manager"
 import { CodeIndexStateManager } from "./state-manager"
@@ -8,6 +9,7 @@ import { CodeIndexServiceFactory } from "./service-factory"
 import { CodeIndexSearchService } from "./search-service"
 import { CodeIndexOrchestrator } from "./orchestrator"
 import { CacheManager } from "./cache-manager"
+import { QdrantCollectionManager } from "./collection-manager"
 import { RooIgnoreController } from "../../core/ignore/RooIgnoreController"
 import fs from "fs/promises"
 import ignore from "ignore"
@@ -27,6 +29,7 @@ export class CodeIndexManager {
 	private _orchestrator: CodeIndexOrchestrator | undefined
 	private _searchService: CodeIndexSearchService | undefined
 	private _cacheManager: CacheManager | undefined
+	private _collectionManager: QdrantCollectionManager | undefined
 
 	// Flag to prevent race conditions during error recovery
 	private _isRecoveringFromError = false
@@ -175,6 +178,21 @@ export class CodeIndexManager {
 		if (shouldStartOrRestartIndexing) {
 			this._orchestrator?.startIndexing() // This method is async, but we don't await it here
 		}
+
+		// kilocode_change start: Ensure path mapping for current workspace collection
+		// This handles the case when the extension reloads and the current collection already exists
+		// but doesn't have a path mapping stored (e.g., first time using multi-collection feature)
+		await this._ensureCurrentWorkspacePathMapping()
+
+		// Debug: Log all collection path mappings from global state
+		const allPathMappings = this._configManager?.getAllCollectionWorkspacePaths(this.context) || {}
+		console.log("[CodeIndexManager] ========== COLLECTION PATH MAPPINGS ==========")
+		console.log("[CodeIndexManager] Total mappings:", Object.keys(allPathMappings).length)
+		Object.entries(allPathMappings).forEach(([collection, path]) => {
+			console.log(`[CodeIndexManager]   ${collection} -> ${path}`)
+		})
+		console.log("[CodeIndexManager] ==============================================")
+		// kilocode_change end
 
 		return { requiresRestart }
 	}
@@ -368,6 +386,65 @@ export class CodeIndexManager {
 		return this._searchService!.searchIndex(query, directoryPrefix)
 	}
 
+	// kilocode_change start: Multi-collection search support
+	/**
+	 * Searches multiple collections and merges results.
+	 * This method supports searching across multiple Qdrant collections.
+	 * @param context VSCode extension context for accessing workspace configuration
+	 * @param query The search query
+	 * @param directoryPrefix Optional directory path to filter results by
+	 * @returns Array of search results from all enabled collections
+	 */
+	public async searchMultipleCollections(
+		context: vscode.ExtensionContext,
+		query: string,
+		directoryPrefix?: string,
+	): Promise<VectorStoreSearchResult[]> {
+		if (!this.isFeatureEnabled) {
+			console.log("[CodeIndexManager] Feature is disabled, returning empty results")
+			return []
+		}
+		this.assertInitialized()
+
+		// Get the current workspace collection name from vector store (always included)
+		const vectorStore = this._searchService?.getVectorStore?.()
+		const workspaceCollection =
+			vectorStore && "getCollectionName" in vectorStore ? (vectorStore as any).getCollectionName() : undefined
+		console.log(`[CodeIndexManager] Current workspace collection: ${workspaceCollection}`)
+
+		// Get additional enabled collections from config
+		const additionalCollections = this._configManager?.getEnabledCollections(context) || []
+		console.log(`[CodeIndexManager] Additional enabled collections:`, additionalCollections)
+
+		// Combine: workspace collection + additional collections
+		// Use Set to avoid duplicates if workspace collection is also in additional collections
+		const allCollections = [...new Set([workspaceCollection, ...additionalCollections])].filter(Boolean) as string[]
+		console.log(`[CodeIndexManager] Combined collections to search:`, allCollections)
+
+		if (allCollections.length === 0) {
+			console.log("[CodeIndexManager] No collections available, falling back to single collection search")
+			return this._searchService!.searchIndex(query, directoryPrefix)
+		}
+
+		// Get collection path mappings for resolving absolute paths
+		const pathMappings = this._configManager?.getAllCollectionWorkspacePaths(context) || {}
+		console.log(`[CodeIndexManager] Collection path mappings:`, pathMappings)
+
+		// Always use multi-collection search to ensure we search all relevant collections
+		// This includes the current workspace collection plus any additional selected collections
+		console.log(
+			`[CodeIndexManager] Performing multi-collection search across ${allCollections.length} collection(s): ${allCollections.join(", ")}`,
+		)
+		return this._searchService!.searchMultipleCollections(
+			context,
+			query,
+			allCollections,
+			directoryPrefix,
+			pathMappings,
+		)
+	}
+	// kilocode_change end
+
 	/**
 	 * Private helper method to recreate services with current configuration.
 	 * Used by both initialize() and handleSettingsChange().
@@ -464,6 +541,20 @@ export class CodeIndexManager {
 		)
 		// kilocode_change end
 
+		// kilocode_change start: Initialize collection manager for multi-collection support
+		// This is needed to fetch available collections and infer their paths
+		if (!this._collectionManager && vectorStore && "getClient" in vectorStore) {
+			const qdrantClient = (vectorStore as any).getClient()
+			if (qdrantClient) {
+				this._collectionManager = new QdrantCollectionManager(
+					qdrantClient,
+					this.context,
+					(vectorStore as any).getCollectionName?.() || this.workspacePath,
+				)
+			}
+		}
+		// kilocode_change end
+
 		// Clear any error state after successful recwreation
 		this._stateManager.setSystemState("Standby", "")
 	}
@@ -516,4 +607,147 @@ export class CodeIndexManager {
 			}
 		}
 	}
+
+	// kilocode_change start: Multi-collection support
+	/**
+	 * Gets the config manager instance
+	 * @returns The config manager or undefined if not initialized
+	 */
+	public getConfigManager(): CodeIndexConfigManager | undefined {
+		return this._configManager
+	}
+
+	/**
+	 * Gets the vector store instance from the search service
+	 * @returns The vector store or undefined if not initialized
+	 */
+	public getVectorStore(): IVectorStore | undefined {
+		// Access the vector store from the service factory if services are created
+		if (this._serviceFactory) {
+			// The vector store is created by the service factory and used by search service
+			// We need to access it through the search service or recreate it
+			return this._searchService?.getVectorStore?.()
+		}
+		return undefined
+	}
+
+	/**
+	 * Ensures path mapping exists for the current workspace's collection.
+	 * This is called during initialization to handle the case when:
+	 * 1. The extension reloads (e.g., VS Code restart)
+	 * 2. The collection already exists but doesn't have a path mapping stored
+	 * 3. First time using multi-collection feature with existing collections
+	 *
+	 * This method checks the current workspace collection and sets its path mapping
+	 * to the current workspace path if no mapping exists.
+	 */
+	private async _ensureCurrentWorkspacePathMapping(): Promise<void> {
+		try {
+			// Only proceed if feature is enabled and we have required services
+			if (!this.isFeatureEnabled || !this._configManager) {
+				return
+			}
+
+			// Get the current workspace collection name
+			const vectorStore = this._searchService?.getVectorStore?.()
+			const currentCollectionName =
+				vectorStore && "getCollectionName" in vectorStore ? (vectorStore as any).getCollectionName() : undefined
+
+			if (!currentCollectionName) {
+				console.log("[CodeIndexManager] No current collection name available, skipping path mapping")
+				return
+			}
+
+			// Check if this collection already has a path mapping
+			const existingPath = this._configManager.getCollectionWorkspacePath(this.context, currentCollectionName)
+			if (existingPath) {
+				console.log(
+					`[CodeIndexManager] Collection ${currentCollectionName} already has path mapping: ${existingPath}`,
+				)
+				return
+			}
+
+			// No path mapping exists, set it to the current workspace path
+			console.log(
+				`[CodeIndexManager] Setting path mapping for collection ${currentCollectionName} to current workspace: ${this.workspacePath}`,
+			)
+			await this._configManager.setCollectionWorkspacePath(
+				this.context,
+				currentCollectionName,
+				this.workspacePath,
+			)
+			console.log(`[CodeIndexManager] Successfully set path mapping for collection ${currentCollectionName}`)
+		} catch (error) {
+			// Log but don't throw - this is a best-effort operation
+			console.warn("[CodeIndexManager] Failed to ensure path mapping for current workspace collection:", error)
+		}
+	}
+
+	/**
+	 * Infers the workspace path for a collection by querying its data
+	 * @param collectionName Name of the collection
+	 * @returns The inferred workspace path or undefined
+	 * @deprecated This method is no longer used. Path mappings should be set when the workspace is opened.
+	 */
+	public async inferCollectionWorkspacePath(collectionName: string): Promise<string | undefined> {
+		try {
+			// Get a sample point from the collection to extract workspace path
+			const vectorStore = this._searchService?.getVectorStore?.()
+			if (!vectorStore || !("client" in vectorStore)) {
+				console.log(`[CodeIndexManager] Cannot infer path: vectorStore not available or no client`)
+				return undefined
+			}
+
+			const client = (vectorStore as any).client
+			if (!client) {
+				console.log(`[CodeIndexManager] Cannot infer path: client is null`)
+				return undefined
+			}
+
+			// Scroll to get a sample point
+			console.log(`[CodeIndexManager] Scrolling collection ${collectionName} to get sample point...`)
+			const scrollResult = await client.scroll(collectionName, {
+				limit: 1,
+				with_payload: true,
+				with_vector: false,
+			})
+
+			if (scrollResult.points.length === 0) {
+				console.log(`[CodeIndexManager] No points found in collection ${collectionName}`)
+				return undefined
+			}
+
+			const point = scrollResult.points[0]
+			console.log(
+				`[CodeIndexManager] Got point from collection ${collectionName}:`,
+				JSON.stringify(point.payload, null, 2),
+			)
+
+			// Try to get _workspacePath from payload
+			const workspacePath = point.payload?._workspacePath as string | undefined
+			if (workspacePath) {
+				console.log(`[CodeIndexManager] Found _workspacePath in collection ${collectionName}: ${workspacePath}`)
+				return workspacePath
+			}
+
+			// Fallback: try to infer from filePath
+			const filePath = point.payload?.filePath as string | undefined
+			if (filePath) {
+				// If filePath contains the collection name pattern, try to extract workspace path
+				// This is a best-effort approach for old collections without _workspacePath
+				console.log(`[CodeIndexManager] No _workspacePath found, but found filePath: ${filePath}`)
+
+				// For now, we can't reliably infer the workspace path from filePath alone
+				// because the filePath in the payload is relative to the workspace
+				console.log(`[CodeIndexManager] Cannot reliably infer workspace path from filePath for old collection`)
+			}
+
+			console.log(`[CodeIndexManager] No _workspacePath found in collection ${collectionName} payload`)
+			return undefined
+		} catch (error) {
+			console.warn(`[CodeIndexManager] Failed to infer workspace path for collection ${collectionName}:`, error)
+			return undefined
+		}
+	}
+	// kilocode_change end
 }

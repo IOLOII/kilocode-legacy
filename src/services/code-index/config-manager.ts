@@ -1,3 +1,4 @@
+import * as vscode from "vscode"
 import { ApiHandlerOptions } from "../../shared/api"
 import { ContextProxy } from "../../core/config/ContextProxy"
 import { EmbedderProvider } from "./interfaces/manager"
@@ -683,6 +684,116 @@ export class CodeIndexConfigManager {
 	 */
 	public get currentScannerMaxBatchRetries(): number | undefined {
 		return this.scannerMaxBatchRetries
+	}
+	// kilocode_change end
+
+	// kilocode_change start: Multi-collection support
+	/**
+	 * Gets the list of enabled collections for this workspace
+	 * Note: This is stored in workspaceState, not globalState
+	 * @param context VSCode extension context for accessing workspaceState
+	 * @returns Array of enabled collection names
+	 */
+	public getEnabledCollections(context: vscode.ExtensionContext): string[] {
+		try {
+			const config = context.workspaceState.get<{
+				enabledCollections: string[]
+				lastUpdated: number
+			}>("codeIndexEnabledCollections")
+
+			if (config && Array.isArray(config.enabledCollections) && config.enabledCollections.length > 0) {
+				return config.enabledCollections
+			}
+		} catch (error) {
+			console.warn("[CodeIndexConfigManager] Failed to get enabled collections:", error)
+		}
+		return []
+	}
+
+	/**
+	 * Sets the list of enabled collections for this workspace
+	 * Note: This is stored in workspaceState, not globalState
+	 * @param context VSCode extension context for accessing workspaceState
+	 * @param collections Array of collection names to enable
+	 */
+	public async setEnabledCollections(context: vscode.ExtensionContext, collections: string[]): Promise<void> {
+		try {
+			const config = {
+				enabledCollections: collections,
+				lastUpdated: Date.now(),
+			}
+			await context.workspaceState.update("codeIndexEnabledCollections", config)
+			console.log(`[CodeIndexConfigManager] Updated enabled collections:`, collections)
+		} catch (error) {
+			console.error("[CodeIndexConfigManager] Failed to set enabled collections:", error)
+			throw new Error(
+				`Failed to save collection configuration: ${error instanceof Error ? error.message : String(error)}`,
+			)
+		}
+	}
+
+	/**
+	 * Gets the workspace path mapping for a collection
+	 * @param context VSCode extension context for accessing globalState
+	 * @param collectionName Name of the collection
+	 * @returns The workspace path for the collection, or undefined if not found
+	 */
+	public getCollectionWorkspacePath(context: vscode.ExtensionContext, collectionName: string): string | undefined {
+		try {
+			const mappings = context.globalState.get<Record<string, string>>("codeIndexCollectionPathMappings") || {}
+			return mappings[collectionName]
+		} catch (error) {
+			console.warn(
+				`[CodeIndexConfigManager] Failed to get workspace path for collection ${collectionName}:`,
+				error,
+			)
+			return undefined
+		}
+	}
+
+	/**
+	 * Sets the workspace path mapping for a collection
+	 * @param context VSCode extension context for accessing globalState
+	 * @param collectionName Name of the collection
+	 * @param workspacePath The workspace path to associate with the collection
+	 */
+	public async setCollectionWorkspacePath(
+		context: vscode.ExtensionContext,
+		collectionName: string,
+		workspacePath: string,
+	): Promise<void> {
+		try {
+			const mappings = context.globalState.get<Record<string, string>>("codeIndexCollectionPathMappings") || {}
+			console.log(`[CodeIndexConfigManager] BEFORE update - existing mappings:`, JSON.stringify(mappings))
+			mappings[collectionName] = workspacePath
+			console.log(`[CodeIndexConfigManager] AFTER update - new mappings:`, JSON.stringify(mappings))
+			await context.globalState.update("codeIndexCollectionPathMappings", mappings)
+			console.log(
+				`[CodeIndexConfigManager] Updated workspace path for collection ${collectionName}: ${workspacePath}`,
+			)
+		} catch (error) {
+			console.error(
+				`[CodeIndexConfigManager] Failed to set workspace path for collection ${collectionName}:`,
+				error,
+			)
+			throw new Error(
+				`Failed to save collection workspace path: ${error instanceof Error ? error.message : String(error)}`,
+			)
+		}
+	}
+
+	/**
+	 * Gets all collection workspace path mappings
+	 * @param context VSCode extension context for accessing globalState
+	 * @returns Record of collection names to workspace paths
+	 */
+	public getAllCollectionWorkspacePaths(context: vscode.ExtensionContext): Record<string, string> {
+		try {
+			return context.globalState.get<Record<string, string>>("codeIndexCollectionPathMappings") || {}
+		} catch (error) {
+			console.warn("[CodeIndexConfigManager] Failed to get all workspace path mappings:", error)
+			return {}
+		}
 	}
 	// kilocode_change end
 }
