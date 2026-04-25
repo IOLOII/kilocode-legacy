@@ -158,7 +158,24 @@ export class CodebaseSearchTool extends BaseTool<"codebase_search"> {
 			}
 			// kilocode_change end
 
-			const searchResults: VectorStoreSearchResult[] = await manager.searchIndex(query, directoryPrefix)
+			// kilocode_change start: Use multi-collection search with debug logging
+			console.log(`[CodebaseSearchTool] Starting search for query: "${query}"`)
+			console.log(`[CodebaseSearchTool] Directory prefix: ${directoryPrefix || "(none)"}`)
+			console.log(`[CodebaseSearchTool] Using multi-collection search`)
+
+			const searchResults: VectorStoreSearchResult[] = await manager.searchMultipleCollections(
+				context,
+				query,
+				directoryPrefix,
+			)
+
+			console.log(`[CodebaseSearchTool] Search completed, found ${searchResults.length} results`)
+			if (searchResults.length > 0) {
+				console.log(
+					`[CodebaseSearchTool] First result score: ${searchResults[0].score}, file: ${searchResults[0].payload?.filePath || "N/A"}`,
+				)
+			}
+			// kilocode_change end
 
 			if (!searchResults || searchResults.length === 0) {
 				pushToolResult(`No relevant code snippets found for the query: "${query}"`)
@@ -172,6 +189,7 @@ export class CodebaseSearchTool extends BaseTool<"codebase_search"> {
 				query: string
 				results: Array<{
 					filePath: string
+					displayPath?: string // kilocode_change: relative path for display
 					score: number
 					startLine: number
 					endLine: number
@@ -183,10 +201,43 @@ export class CodebaseSearchTool extends BaseTool<"codebase_search"> {
 				if (!result.payload) return
 				if (!("filePath" in result.payload)) return
 
-				const relativePath = vscode.workspace.asRelativePath(result.payload.filePath, false)
+				// kilocode_change start - Handle multi-collection path resolution
+				// For multi-collection search, the filePath should be an absolute path
+				// We need to ensure we're using the absolute path for the filePath field
+				// and provide relative path as displayPath for UI purposes
+				let absolutePath = result.payload.filePath
+				let displayPath: string
+
+				// Check if this result has collection metadata from multi-collection search
+				const collectionBasePath = (result.payload as any)._collectionBasePath as string | undefined
+				const originalRelativePath = (result.payload as any)._originalRelativePath as string | undefined
+
+				if (collectionBasePath && originalRelativePath) {
+					// This is from multi-collection search
+					// Ensure absolutePath is truly absolute (it should already be from search-service)
+					if (!path.isAbsolute(absolutePath)) {
+						absolutePath = path.resolve(collectionBasePath, originalRelativePath)
+					}
+					// Use the original relative path for display purposes
+					displayPath = originalRelativePath
+					console.log(
+						`[CodebaseSearchTool] Multi-collection result: absolute="${absolutePath}", display="${displayPath}"`,
+					)
+				} else {
+					// Fall back to standard path handling
+					if (!path.isAbsolute(absolutePath)) {
+						absolutePath = path.resolve(workspacePath, absolutePath)
+					}
+					displayPath = vscode.workspace.asRelativePath(absolutePath, false)
+					console.log(
+						`[CodebaseSearchTool] Standard result: absolute="${absolutePath}", display="${displayPath}"`,
+					)
+				}
+				// kilocode_change end
 
 				jsonResult.results.push({
-					filePath: relativePath,
+					filePath: absolutePath, // Return absolute path for proper file access
+					displayPath: displayPath, // Return relative path for display purposes
 					score: result.score,
 					startLine: result.payload.startLine,
 					endLine: result.payload.endLine,
@@ -202,7 +253,7 @@ Results:
 
 ${jsonResult.results
 	.map(
-		(result) => `File path: ${result.filePath}
+		(result) => `File path: ${result.displayPath || result.filePath}
 Score: ${result.score}
 Lines: ${result.startLine}-${result.endLine}
 ${result.codeChunk ? `Code Chunk: ${result.codeChunk}\n` : ""}`, // kilocode_change - don't include code chunk managed indexing
@@ -241,9 +292,14 @@ async function tryManagedSearch(
 ): Promise<boolean> {
 	try {
 		const managed = ManagedIndexer.getInstance()
+		console.log("[CodebaseSearchTool] ManagedIndexer instance obtained, checking if enabled...")
+		console.log("[CodebaseSearchTool] ManagedIndexer.isEnabled() =", managed.isEnabled())
+		console.log("[CodebaseSearchTool] ManagedIndexer.isActive =", managed.isActive)
 		if (!managed.isEnabled()) {
+			console.log("[CodebaseSearchTool] Managed search is NOT enabled, falling back to local CodeIndex")
 			return false
 		}
+		console.log("[CodebaseSearchTool] Managed search IS enabled, using cloud API...")
 		const searchResults = await managed.search(query, directoryPrefix)
 		// 3. Format and push results
 		if (!searchResults || searchResults.length === 0) {
@@ -258,6 +314,7 @@ async function tryManagedSearch(
 			query: string
 			results: Array<{
 				filePath: string
+				displayPath?: string // kilocode_change: relative path for display
 				score: number
 				startLine: number
 				endLine: number
@@ -269,10 +326,12 @@ async function tryManagedSearch(
 			if (!result.payload) return
 			if (!("filePath" in result.payload)) return
 
-			const relativePath = vscode.workspace.asRelativePath(result.payload.filePath, false)
+			// Use absolute path instead of relative path for multi-collection support
+			// The filePath from ManagedIndexer should already be absolute
+			const filePath = result.payload.filePath
 
 			jsonResult.results.push({
-				filePath: relativePath,
+				filePath: filePath,
 				score: result.score,
 				startLine: result.payload.startLine,
 				endLine: result.payload.endLine,

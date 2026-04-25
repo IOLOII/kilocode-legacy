@@ -2,6 +2,7 @@ import { QdrantClient, Schemas } from "@qdrant/js-client-rest"
 import { createHash } from "crypto"
 import * as path from "path"
 import { v5 as uuidv5 } from "uuid"
+import * as vscode from "vscode"
 import { IVectorStore } from "../interfaces/vector-store"
 import { Payload, VectorStoreSearchResult } from "../interfaces"
 import { DEFAULT_MAX_SEARCH_RESULTS, DEFAULT_SEARCH_MIN_SCORE, QDRANT_CODE_BLOCK_NAMESPACE } from "../constants"
@@ -78,9 +79,47 @@ export class QdrantVectorStore implements IVectorStore {
 		}
 
 		// Generate collection name from workspace path
-		const hash = createHash("sha256").update(workspacePath).digest("hex")
+		// Format: ws-<project-name>-<hash-last-4-chars>
+		// Example: ws-kilocode-legacy-05ee
 		this.vectorSize = vectorSize
-		this.collectionName = `ws-${hash.substring(0, 16)}`
+		this.collectionName = this.generateCollectionName(workspacePath)
+	}
+
+	/**
+	 * Generates a collection name from workspace path
+	 * Format: ws-<project-name>-<hash-last-4-chars>
+	 * Example: /Users/ioloii/Desktop/repos/kilocode-legacy -> ws-kilocode-legacy-05ee
+	 * @param workspacePath Path to the workspace
+	 * @returns Collection name
+	 */
+	private generateCollectionName(workspacePath: string): string {
+		const hash = createHash("sha256").update(workspacePath).digest("hex")
+		const hashSuffix = hash.substring(hash.length - 4)
+
+		// Extract project name from workspace path
+		const projectName = path
+			.basename(workspacePath)
+			// Sanitize project name: replace non-alphanumeric characters with hyphens
+			.replace(/[^a-zA-Z0-9]/g, "-")
+			// Remove consecutive hyphens
+			.replace(/-+/g, "-")
+			// Remove leading/trailing hyphens
+			.replace(/^-|-$/g, "")
+			// Convert to lowercase
+			.toLowerCase()
+
+		return `ws-${projectName}-${hashSuffix}`
+	}
+
+	/**
+	 * Generates the old-style collection name for migration purposes
+	 * Format: ws-<hash-first-16-chars>
+	 * @param workspacePath Path to the workspace
+	 * @returns Old-style collection name
+	 */
+	private generateOldCollectionName(workspacePath: string): string {
+		const hash = createHash("sha256").update(workspacePath).digest("hex")
+		return `ws-${hash.substring(0, 16)}`
 	}
 
 	/**
@@ -149,7 +188,28 @@ export class QdrantVectorStore implements IVectorStore {
 	async initialize(): Promise<boolean> {
 		let created = false
 		try {
-			const collectionInfo = await this.getCollectionInfo()
+			// Check if new-style collection exists
+			let collectionInfo = await this.getCollectionInfo()
+
+			// If new collection doesn't exist, check for old-style collection and migrate
+			if (collectionInfo === null) {
+				const oldCollectionName = this.generateOldCollectionName(this.workspacePath)
+				try {
+					const oldCollectionInfo = await this.client.getCollection(oldCollectionName)
+					if (oldCollectionInfo) {
+						console.log(
+							`[QdrantVectorStore] Found old collection "${oldCollectionName}", migrating to "${this.collectionName}"...`,
+						)
+						await this.migrateCollection(oldCollectionName, this.collectionName)
+						collectionInfo = await this.getCollectionInfo()
+						console.log(
+							`[QdrantVectorStore] Successfully migrated collection from "${oldCollectionName}" to "${this.collectionName}"`,
+						)
+					}
+				} catch {
+					// Old collection doesn't exist, continue to create new one
+				}
+			}
 
 			if (collectionInfo === null) {
 				// Collection info not retrieved (assume not found or inaccessible), create it
@@ -212,6 +272,136 @@ export class QdrantVectorStore implements IVectorStore {
 				t("embeddings:vectorStore.qdrantConnectionFailed", { qdrantUrl: this.qdrantUrl, errorMessage }),
 			)
 		}
+	}
+
+	/**
+	 * Migrates a collection from old name to new name
+	 * This creates a new collection with the same configuration and copies all data
+	 * @param oldName Old collection name
+	 * @param newName New collection name
+	 */
+	private async migrateCollection(oldName: string, newName: string): Promise<void> {
+		await vscode.window.withProgress(
+			{
+				location: vscode.ProgressLocation.Notification,
+				title: `Migrating Qdrant collection "${oldName}" → "${newName}"`,
+				cancellable: false,
+			},
+			async (progress) => {
+				try {
+					progress.report({ message: "Getting collection info...", increment: 0 })
+
+					// Get old collection info
+					const oldCollectionInfo = await this.client.getCollection(oldName)
+					const vectorsConfig = oldCollectionInfo.config?.params?.vectors
+
+					let vectorSize: number
+					if (typeof vectorsConfig === "number") {
+						vectorSize = vectorsConfig
+					} else if (
+						vectorsConfig &&
+						typeof vectorsConfig === "object" &&
+						"size" in vectorsConfig &&
+						typeof vectorsConfig.size === "number"
+					) {
+						vectorSize = vectorsConfig.size
+					} else {
+						vectorSize = this.vectorSize
+					}
+
+					progress.report({ message: "Creating new collection...", increment: 10 })
+
+					// Create new collection with same configuration
+					await this.client.createCollection(newName, {
+						vectors: {
+							size: vectorSize,
+							distance: this.DISTANCE_METRIC,
+							on_disk: true,
+						},
+						hnsw_config: {
+							m: 64,
+							ef_construct: 512,
+							on_disk: true,
+						},
+					})
+
+					// Copy all points from old collection to new collection
+					// Use scroll to get all points
+					let offset: string | number | undefined = undefined
+					const batchSize = 100
+					let totalMigrated = 0
+
+					progress.report({ message: "Copying data...", increment: 20 })
+
+					while (true) {
+						const scrollResult = await this.client.scroll(oldName, {
+							limit: batchSize,
+							offset,
+							with_payload: true,
+							with_vector: true,
+						})
+
+						if (scrollResult.points.length === 0) {
+							break
+						}
+
+						// Upsert points to new collection
+						await this.client.upsert(newName, {
+							points: scrollResult.points.map((point) => ({
+								id: point.id,
+								vector: point.vector as number[],
+								payload: point.payload,
+							})),
+							wait: true,
+						})
+
+						totalMigrated += scrollResult.points.length
+						progress.report({ message: `Copied ${totalMigrated} points...` })
+
+						if (!scrollResult.next_page_offset) {
+							break
+						}
+						offset = scrollResult.next_page_offset as string | number | undefined
+					}
+
+					progress.report({ message: "Creating indexes...", increment: 60 })
+
+					// Create payload indexes in new collection
+					try {
+						await this.client.createPayloadIndex(newName, {
+							field_name: "type",
+							field_schema: "keyword",
+						})
+					} catch {
+						// Index may already exist, ignore
+					}
+
+					for (let i = 0; i <= 4; i++) {
+						try {
+							await this.client.createPayloadIndex(newName, {
+								field_name: `pathSegments.${i}`,
+								field_schema: "keyword",
+							})
+						} catch {
+							// Index may already exist, ignore
+						}
+					}
+
+					progress.report({ message: "Cleaning up old collection...", increment: 90 })
+
+					// Delete old collection after successful migration
+					await this.client.deleteCollection(oldName)
+
+					progress.report({ message: "Migration complete!", increment: 100 })
+				} catch (error) {
+					console.error(
+						`[QdrantVectorStore] Failed to migrate collection from "${oldName}" to "${newName}":`,
+						error,
+					)
+					throw error
+				}
+			},
+		)
 	}
 
 	/**
@@ -353,13 +543,16 @@ export class QdrantVectorStore implements IVectorStore {
 						},
 						{},
 					)
+					// kilocode_change start - Store workspace path for multi-collection support
 					return {
 						...point,
 						payload: {
 							...point.payload,
 							pathSegments,
+							_workspacePath: this.workspacePath,
 						},
 					}
+					// kilocode_change end
 				}
 				return point
 			})
@@ -680,5 +873,213 @@ export class QdrantVectorStore implements IVectorStore {
 			console.error("[QdrantVectorStore] Failed to mark indexing as incomplete:", error)
 			throw error
 		}
+	}
+
+	/**
+	 * Searches multiple collections and merges results
+	 * @param queryVector Vector to search for
+	 * @param collectionNames Array of collection names to search
+	 * @param directoryPrefix Optional directory prefix to filter results
+	 * @param minScore Optional minimum score threshold
+	 * @param maxResults Optional maximum number of results to return
+	 * @returns Promise resolving to merged search results from all collections
+	 */
+	async searchMultipleCollections(
+		queryVector: number[],
+		collectionNames: string[],
+		directoryPrefix?: string,
+		minScore?: number,
+		maxResults?: number,
+		collectionPathMappings?: Record<string, string>,
+	): Promise<VectorStoreSearchResult[]> {
+		console.log(
+			`[QdrantVectorStore] searchMultipleCollections called with ${collectionNames.length} collections: [${collectionNames.join(", ")}]`,
+		)
+		console.log(
+			`[QdrantVectorStore] Search params - minScore: ${minScore}, maxResults: ${maxResults}, directoryPrefix: ${directoryPrefix || "(none)"}`,
+		)
+
+		if (!collectionNames || collectionNames.length === 0) {
+			console.warn("[QdrantVectorStore] No collections specified for search")
+			return []
+		}
+
+		const effectiveMaxResults = maxResults ?? DEFAULT_MAX_SEARCH_RESULTS
+		const effectiveMinScore = minScore ?? DEFAULT_SEARCH_MIN_SCORE
+		console.log(
+			`[QdrantVectorStore] Effective params - minScore: ${effectiveMinScore}, maxResults: ${effectiveMaxResults}`,
+		)
+
+		// Search all collections in parallel
+		const searchPromises = collectionNames.map(async (collectionName) => {
+			try {
+				console.log(`[QdrantVectorStore] Checking if collection "${collectionName}" exists...`)
+				// Check if collection exists before searching
+				const exists = await this.collectionExistsByName(collectionName)
+				if (!exists) {
+					console.warn(`[QdrantVectorStore] Collection "${collectionName}" does not exist, skipping`)
+					return []
+				}
+				console.log(`[QdrantVectorStore] Collection "${collectionName}" exists, searching...`)
+
+				// Perform search on this collection
+				const results = await this.searchCollection(
+					collectionName,
+					queryVector,
+					directoryPrefix,
+					effectiveMinScore,
+					effectiveMaxResults,
+				)
+				console.log(`[QdrantVectorStore] Collection "${collectionName}" returned ${results.length} results`)
+
+				// Get the base path for this collection
+				const collectionBasePath = collectionPathMappings?.[collectionName]
+				console.log(
+					`[QdrantVectorStore] Collection "${collectionName}" base path: ${collectionBasePath || "(not provided)"}`,
+				)
+
+				// Add collection name and path info to each result for tracking
+				return results.map((result) => {
+					const originalFilePath = result.payload?.filePath
+					console.log(`[QdrantVectorStore] Processing result - original filePath: "${originalFilePath}"`)
+
+					return {
+						...result,
+						_collectionName: collectionName,
+						_collectionBasePath: collectionBasePath,
+						_originalRelativePath: originalFilePath, // Store the original path from Qdrant
+					}
+				})
+			} catch (error) {
+				console.warn(`[QdrantVectorStore] Search failed for collection "${collectionName}":`, error)
+				return []
+			}
+		})
+
+		// Wait for all searches to complete
+		const allResults = await Promise.all(searchPromises)
+
+		// Flatten and sort by score (descending)
+		const mergedResults = allResults
+			.flat()
+			.sort((a, b) => b.score - a.score)
+			.slice(0, effectiveMaxResults)
+
+		console.log(
+			`[QdrantVectorStore] Multi-collection search completed: ${collectionNames.length} collections, ${mergedResults.length} results`,
+		)
+		if (mergedResults.length > 0) {
+			console.log(
+				`[QdrantVectorStore] Top result - score: ${mergedResults[0].score}, file: ${mergedResults[0].payload?.filePath || "N/A"}`,
+			)
+		}
+
+		return mergedResults
+	}
+
+	/**
+	 * Checks if a collection exists by name
+	 * @param collectionName Name of the collection to check
+	 * @returns Promise resolving to boolean indicating if collection exists
+	 */
+	private async collectionExistsByName(collectionName: string): Promise<boolean> {
+		try {
+			await this.client.getCollection(collectionName)
+			return true
+		} catch {
+			return false
+		}
+	}
+
+	/**
+	 * Searches a specific collection
+	 * @param collectionName Name of the collection to search
+	 * @param queryVector Vector to search for
+	 * @param directoryPrefix Optional directory prefix to filter results
+	 * @param minScore Minimum score threshold
+	 * @param maxResults Maximum number of results to return
+	 * @returns Promise resolving to search results
+	 */
+	private async searchCollection(
+		collectionName: string,
+		queryVector: number[],
+		directoryPrefix?: string,
+		minScore: number = DEFAULT_SEARCH_MIN_SCORE,
+		maxResults: number = DEFAULT_MAX_SEARCH_RESULTS,
+	): Promise<VectorStoreSearchResult[]> {
+		let filter:
+			| {
+					must: Array<{ key: string; match: { value: string } }>
+					must_not?: Array<{ key: string; match: { value: string } }>
+			  }
+			| undefined = undefined
+
+		if (directoryPrefix) {
+			// Check if the path represents current directory
+			const normalizedPrefix = path.posix.normalize(directoryPrefix.replace(/\\/g, "/"))
+			// Note: path.posix.normalize("") returns ".", and normalize("./") returns "./"
+			if (normalizedPrefix === "." || normalizedPrefix === "./") {
+				// Don't create a filter - search entire workspace
+				filter = undefined
+			} else {
+				// Remove leading "./" from paths like "./src" to normalize them
+				const cleanedPrefix = path.posix.normalize(
+					normalizedPrefix.startsWith("./") ? normalizedPrefix.slice(2) : normalizedPrefix,
+				)
+				const segments = cleanedPrefix.split("/").filter(Boolean)
+				if (segments.length > 0) {
+					filter = {
+						must: segments.map((segment, index) => ({
+							key: `pathSegments.${index}`,
+							match: { value: segment },
+						})),
+					}
+				}
+			}
+		}
+
+		// Always exclude metadata points at query-time to avoid wasting top-k
+		const metadataExclusion = {
+			must_not: [{ key: "type", match: { value: "metadata" } }],
+		}
+
+		const mergedFilter = filter
+			? { ...filter, must_not: [...(filter.must_not || []), ...metadataExclusion.must_not] }
+			: metadataExclusion
+
+		const searchRequest = {
+			query: queryVector,
+			filter: mergedFilter,
+			score_threshold: minScore,
+			limit: maxResults,
+			params: {
+				hnsw_ef: 128,
+				exact: false,
+			},
+			with_payload: {
+				include: ["filePath", "codeChunk", "startLine", "endLine", "pathSegments"],
+			},
+		}
+
+		const operationResult = await this.client.query(collectionName, searchRequest)
+		const filteredPoints = operationResult.points.filter((p) => this.isPayloadValid(p.payload))
+
+		return filteredPoints as VectorStoreSearchResult[]
+	}
+
+	/**
+	 * Gets the Qdrant client instance
+	 * @returns The Qdrant client
+	 */
+	getClient(): QdrantClient {
+		return this.client
+	}
+
+	/**
+	 * Gets the current collection name
+	 * @returns The current project's collection name
+	 */
+	getCollectionName(): string {
+		return this.collectionName
 	}
 }
