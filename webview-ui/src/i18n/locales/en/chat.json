@@ -453,6 +453,8 @@
 	"indexingStatus": {
 		"ready": "Index ready",
 		"indexing": "Indexing {{percentage}}%",
+		"initialIndexing": "Initial indexing {{percentage}}%",
+		"incrementalIndexing": "Updating index {{percentage}}%",
 		"indexed": "Indexed",
 		"error": "Index error",
 		"status": "Index status"

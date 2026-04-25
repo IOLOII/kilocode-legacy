@@ -84,7 +84,9 @@
 		"startingIndexing": "正在开始代码索引...",
 		"indexingRequiresInitialization": "代码索引未初始化。请检查您的配置后重试。",
 		"reconnecting": "正在重新连接代码索引服务...",
-		"reconnectFailed": "重新连接失败：{{errorMessage}}"
+		"reconnectFailed": "重新连接失败：{{errorMessage}}",
+		"checkingForNewOrModifiedFiles": "正在检查新增或修改的文件...",
+		"startingWorkspaceScan": "服务就绪。正在开始扫描工作区..."
 	},
 	"codebaseSearch": {
 		"searchingWithCodeIndex": "🔍 正在使用代码索引搜索：{{query}}"

@@ -1600,6 +1600,7 @@ export const ChatRowContent = ({
 					}
 
 					const { results = [], status } = parsed?.content || {}
+					console.log("codebase_search_result", results)
 
 					return <CodebaseSearchResultsDisplay results={results} status={status} />
 				case "user_edit_todos":

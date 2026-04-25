@@ -45,6 +45,7 @@ import { useEscapeKey } from "@src/hooks/useEscapeKey"
 // kilocode_change start
 import { EmbeddingBatchSizeSlider } from "./kilocode/EmbeddingBatchSizeSlider"
 import { MaxBatchRetriesSlider } from "./kilocode/MaxBatchRetriesSlider"
+import { CollectionSelectorSection } from "./kilocode/CollectionSelectorSection"
 // kilocode_change end
 import {
 	useOpenRouterModelProviders,
@@ -1871,6 +1872,12 @@ export const CodeIndexPopover: React.FC<CodeIndexPopoverProps> = ({
 											updateSetting("codebaseIndexScannerMaxBatchRetries", value)
 										}
 									/>
+									{/* kilocode_change end */}
+
+									{/* kilocode_change start: Multi-collection selection */}
+									<div className="pt-4 border-t border-vscode-panel-border">
+										<CollectionSelectorSection />
+									</div>
 									{/* kilocode_change end */}
 								</div>
 							)}

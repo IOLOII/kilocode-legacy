@@ -84,7 +84,9 @@
 		"startingIndexing": "Starting code index...",
 		"indexingRequiresInitialization": "Code index not initialized. Please check your configuration and try again.",
 		"reconnecting": "Reconnecting to code index service...",
-		"reconnectFailed": "Reconnection failed: {{errorMessage}}"
+		"reconnectFailed": "Reconnection failed: {{errorMessage}}",
+		"checkingForNewOrModifiedFiles": "Checking for new or modified files...",
+		"startingWorkspaceScan": "Services ready. Starting workspace scan..."
 	},
 	"codebaseSearch": {
 		"searchingWithCodeIndex": "🔍 Using Code Index to search for: {{query}}"

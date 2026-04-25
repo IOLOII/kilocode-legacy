@@ -95,6 +95,11 @@ const CodeAccordian = ({
 								<span className="mr-1 ml-auto text-vscode-descriptionForeground">
 									{progressStatus.text}
 								</span>
+								{progressStatus.percentage !== undefined && (
+									<span className="mr-1 text-vscode-charts-blue text-xs">
+										{progressStatus.percentage}%
+									</span>
+								)}
 							</>
 						)
 					)}

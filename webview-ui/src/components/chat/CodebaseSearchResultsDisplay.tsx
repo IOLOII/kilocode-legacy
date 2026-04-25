@@ -6,6 +6,7 @@ import { AlertTriangle } from "lucide-react"
 interface CodebaseSearchResultsDisplayProps {
 	results: Array<{
 		filePath: string
+		displayPath?: string // kilocode_change: relative path for display
 		score: number
 		startLine: number
 		endLine: number
@@ -58,6 +59,7 @@ const CodebaseSearchResultsDisplay: React.FC<CodebaseSearchResultsDisplayProps> 
 						<CodebaseSearchResult
 							key={idx}
 							filePath={result.filePath}
+							displayPath={result.displayPath || result.filePath} // kilocode_change: use displayPath for UI
 							score={result.score}
 							startLine={result.startLine}
 							endLine={result.endLine}
