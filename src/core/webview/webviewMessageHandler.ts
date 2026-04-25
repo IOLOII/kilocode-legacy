@@ -97,6 +97,7 @@ import {
 import { AutocompleteServiceManager } from "../../services/autocomplete/AutocompleteServiceManager"
 import { handleChatCompletionRequest } from "../../services/autocomplete/chat-autocomplete/handleChatCompletionRequest"
 import { handleChatCompletionAccepted } from "../../services/autocomplete/chat-autocomplete/handleChatCompletionAccepted"
+import { QdrantCollectionManager } from "../../services/code-index/collection-manager"
 // kilocode_change end
 
 const ALLOWED_VSCODE_SETTINGS = new Set(["terminal.integrated.inheritEnv"])
@@ -3680,6 +3681,157 @@ export const webviewMessageHandler = async (
 			})
 			break
 		}
+
+		// kilocode_change start: Multi-collection support
+		case "getAvailableCollections": {
+			try {
+				const manager = provider.getCurrentWorkspaceCodeIndexManager()
+				if (!manager) {
+					provider.postMessageToWebview({
+						type: "availableCollectionsError",
+						error: t("embeddings:orchestrator.indexingRequiresWorkspace"),
+					})
+					return
+				}
+
+				// Get the config manager to access collection configuration
+				const configManager = manager.getConfigManager()
+				if (!configManager) {
+					provider.postMessageToWebview({
+						type: "availableCollectionsError",
+						error: t("embeddings:orchestrator.indexingRequiresWorkspace"),
+					})
+					return
+				}
+				const enabledCollections = configManager.getEnabledCollections(provider.context)
+
+				// Get available collections from Qdrant using QdrantCollectionManager
+				const vectorStore = manager.getVectorStore()
+				if (!vectorStore) {
+					provider.postMessageToWebview({
+						type: "availableCollections",
+						collections: [],
+						enabledCollections,
+					})
+					return
+				}
+
+				// Import QdrantVectorStore dynamically to avoid circular dependency
+				const { QdrantVectorStore } = await import("../../services/code-index/vector-store/qdrant-client")
+				if (!(vectorStore instanceof QdrantVectorStore)) {
+					// Not using Qdrant - return empty list with enabled collections
+					provider.postMessageToWebview({
+						type: "availableCollections",
+						collections: [],
+						enabledCollections,
+					})
+					return
+				}
+
+				// Create QdrantCollectionManager to fetch available collections
+				const collectionManager = new QdrantCollectionManager(
+					vectorStore.getClient(),
+					provider.context,
+					vectorStore.getCollectionName(),
+				)
+
+				// Check and update current collection's workspace path
+				const currentWorkspacePath = manager.workspacePath
+				if (currentWorkspacePath) {
+					await collectionManager.checkAndUpdateCurrentCollectionPath(currentWorkspacePath)
+				}
+
+				const availableCollections = await collectionManager.getAvailableCollections()
+
+				provider.postMessageToWebview({
+					type: "availableCollections",
+					collections: availableCollections,
+					enabledCollections,
+				})
+			} catch (error) {
+				console.error("[webviewMessageHandler] Failed to get available collections:", error)
+				provider.postMessageToWebview({
+					type: "availableCollectionsError",
+					error: error instanceof Error ? error.message : String(error),
+				})
+			}
+			break
+		}
+
+		case "updateEnabledCollections": {
+			try {
+				const manager = provider.getCurrentWorkspaceCodeIndexManager()
+				if (!manager) {
+					provider.postMessageToWebview({
+						type: "enabledCollectionsUpdated",
+						success: false,
+						error: t("embeddings:orchestrator.indexingRequiresWorkspace"),
+					})
+					return
+				}
+
+				const configManager = manager.getConfigManager()
+				if (!configManager) {
+					provider.postMessageToWebview({
+						type: "enabledCollectionsUpdated",
+						success: false,
+						error: t("embeddings:orchestrator.indexingRequiresWorkspace"),
+					})
+					return
+				}
+				const collections = message.collections as string[]
+
+				// kilocode_change start: Ensure path mappings for enabled collections
+				console.log("[webviewMessageHandler] Updating enabled collections:", collections)
+
+				// First, ensure path mappings for all enabled collections
+				for (const collectionName of collections) {
+					const existingPath = configManager.getCollectionWorkspacePath(provider.context, collectionName)
+					if (!existingPath) {
+						console.log(
+							`[webviewMessageHandler] Collection ${collectionName} missing path mapping, attempting to infer...`,
+						)
+						// Try to infer path from collection data
+						const inferredPath = await manager.inferCollectionWorkspacePath(collectionName)
+						if (inferredPath) {
+							console.log(`[webviewMessageHandler] Inferred path for ${collectionName}: ${inferredPath}`)
+							await configManager.setCollectionWorkspacePath(
+								provider.context,
+								collectionName,
+								inferredPath,
+							)
+						} else {
+							console.warn(
+								`[webviewMessageHandler] Could not infer path for collection ${collectionName}`,
+							)
+						}
+					} else {
+						console.log(
+							`[webviewMessageHandler] Collection ${collectionName} already has path mapping: ${existingPath}`,
+						)
+					}
+				}
+				// kilocode_change end
+
+				await configManager.setEnabledCollections(provider.context, collections)
+
+				provider.postMessageToWebview({
+					type: "enabledCollectionsUpdated",
+					success: true,
+					enabledCollections: collections,
+				})
+			} catch (error) {
+				console.error("[webviewMessageHandler] Failed to update enabled collections:", error)
+				provider.postMessageToWebview({
+					type: "enabledCollectionsUpdated",
+					success: false,
+					error: error instanceof Error ? error.message : String(error),
+				})
+			}
+			break
+		}
+		// kilocode_change end: Multi-collection support
+
 		case "startIndexing": {
 			try {
 				const manager = provider.getCurrentWorkspaceCodeIndexManager()
