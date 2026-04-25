@@ -82,6 +82,33 @@ export const codebaseIndexConfigSchema = z.object({
 export type CodebaseIndexConfig = z.infer<typeof codebaseIndexConfigSchema>
 
 /**
+ * Qdrant Collection Info
+ * Represents information about a Qdrant collection
+ */
+export interface QdrantCollectionInfo {
+	/** Collection name */
+	name: string
+	/** Number of points in the collection */
+	pointsCount: number
+	/** Vector size of the collection */
+	vectorSize: number
+	/** Whether this is the current project's collection */
+	isCurrentProject: boolean
+	/** Collection status (e.g., 'green', 'yellow', 'red') */
+	status?: string
+}
+
+/**
+ * Collection selection configuration for a workspace
+ */
+export interface CollectionSelectionConfig {
+	/** List of enabled collection names */
+	enabledCollections: string[]
+	/** Timestamp of last update */
+	lastUpdated: number
+}
+
+/**
  * CodebaseIndexModels
  */
 

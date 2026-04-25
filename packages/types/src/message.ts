@@ -214,6 +214,7 @@ export type ClineSay = z.infer<typeof clineSaySchema>
 export const toolProgressStatusSchema = z.object({
 	icon: z.string().optional(),
 	text: z.string().optional(),
+	percentage: z.number().optional(),
 })
 
 export type ToolProgressStatus = z.infer<typeof toolProgressStatusSchema>
